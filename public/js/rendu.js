@@ -11,7 +11,7 @@ export function noeud(n) {
     case 'h2': return html`<h3 class="d-h2"${lien(n)}>${n.texte}</h3>`;
     case 'p': return html`<p class="${n.petit ? 'd-petit' : ''} ${n.italique ? 'd-it' : ''} ${n.centre ? 'd-c' : ''}"${lien(n)}>${riche(n.texte)}</p>`;
     case 'puces': return html`<ul${lien(n)}>${n.items.map((x) => html`<li>${riche(x)}</li>`)}</ul>`;
-    case 'numeros': return html`<ol class="${n.gras ? 'd-gras' : ''}">${n.items.map((x) => html`<li>${riche(x)}</li>`)}</ol>`;
+    case 'numeros': return html`<ol class="${n.gras ? 'd-gras' : ''}" start="${n.debut || 1}">${n.items.map((x) => html`<li>${riche(x)}</li>`)}</ol>`;
     case 'encadre': return html`<dl class="d-encadre">${n.lignes.map(([k, v]) => html`<div><dt>${k}</dt><dd>${riche(v)}</dd></div>`)}</dl>`;
     case 'table': return html`${n.titre ? html`<p class="d-tt">${n.titre}</p>` : ''}<div class="d-table"><table class="${n.petit ? 'd-petit' : ''}"><thead><tr>${n.colonnes.map((c) => html`<th>${c}</th>`)}</tr></thead><tbody>${n.lignes.map((l) => html`<tr>${l.map((c) => html`<td>${riche(c)}</td>`)}</tr>`)}</tbody></table></div>`;
     case 'resolution': return html`<section class="d-res ${n.etat === 'votee' ? (n.adopte ? 'oui' : 'non') : ''}"${lien(n)}><h4>Résolution n° ${n.numero} – ${n.intitule}</h4>${String(n.texte || '').split('\n').filter((x) => x.trim()).map((x) => html`<p>${riche(x)}</p>`)}<p class="d-resultat">${n.heure ? `${n.heure} – ` : ''}${riche(n.resultat)}</p></section>`;

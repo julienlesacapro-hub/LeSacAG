@@ -10,7 +10,8 @@ const { lignesDocx } = require('../lib/docx');
 const { typeImage, lireImage } = require('../lib/image');
 const { lireZip, ecrireZip } = require('../lib/zip');
 const smtp = require('../lib/smtp');
-const { SCHEMA, transaction } = require('./schema');
+const { SCHEMA, migrer, transaction } = require('./schema');
+const { PARTIES, lirePartie, groupes } = require('./parties');
 const { analyserConvocation } = require('./convocation');
 const { modelePoint } = require('./modeles');
 const { FRACTIONS, MAJORITES, effectifs, depouiller, bureauSeance } = require('./votes');
@@ -25,7 +26,7 @@ const REGLES = { quorum: 'moitie', majorite: 'simple', pouvoirs_max: 3, delai_co
 
 function creerAssemblees({ db, dossier, tlsOptions }) {
   db.exec('PRAGMA foreign_keys = ON');
-  db.exec(SCHEMA);
+  db.exec(SCHEMA); migrer(db);
   const journal = creerJournal(db), coffre = creerCoffre(dossier), stock = creerStockage(dossier);
   const abonnes = new Map(); // assemblée → fonctions prévenues à chaque changement (écrans et postes ouverts)
   const prevenir = (id, message) => { for (const f of abonnes.get(id) || []) f(message); };
@@ -260,8 +261,10 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
     return Number(db.prepare('INSERT INTO ag_assemblees (type,titre,date,heure,lieu,distanciel,entete,regles,convocation,cle_ecran,cree_le,modifie_le) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
       .run(i.type || 'ago', i.titre || '', i.date || null, i.heure || null, i.lieu || '', i.distanciel || '', JSON.stringify(entete), JSON.stringify(regles), JSON.stringify(convocation), jeton(18), t, t).lastInsertRowid);
   }
+  // Majorité proposée par défaut : celle de l'assemblée dont relève le point.
+  const typeDuPoint = (type, partie) => (type === 'mixte' ? (partie === 'extraordinaire' ? 'age' : 'ago') : type);
   const ajouterPoint = (id, ordre, p) => {
-    const pid = Number(db.prepare('INSERT INTO ag_points (assemblee_id,ordre,titre,detail,notes) VALUES (?,?,?,?,?)').run(id, ordre, texte(p.titre, 600), texte(p.detail, 1000) || null, texte(p.notes, 4000) || null).lastInsertRowid);
+    const pid = Number(db.prepare('INSERT INTO ag_points (assemblee_id,ordre,titre,detail,notes,partie) VALUES (?,?,?,?,?,?)').run(id, ordre, texte(p.titre, 600), texte(p.detail, 1000) || null, texte(p.notes, 4000) || null, PARTIES[p.partie] ? p.partie : null).lastInsertRowid);
     (p.blocs || []).forEach((b, k) => ajouterBloc(pid, k + 1, b));
     return pid;
   };
@@ -278,8 +281,11 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
       const regles = normaliserRegles({ ...(a.pouvoirs_max ? { pouvoirs_max: a.pouvoirs_max } : {}), ...(b.regles || {}), verifiees: false }, source?.regles || { majorite: i.type === 'ago' ? 'simple' : 'deux_tiers' });
       const convocation = normaliserConvocation({ informations: a.informations || source?.convocation.informations || '', signataire: a.signataire || source?.convocation.signataire || '', date_envoi: a.date_envoi || null });
       const id = insererAssemblee({ i, entete, regles, convocation });
-      const points = (Array.isArray(a.points) && a.points.length ? a.points : source ? source.points.map((p) => (p.detail ? `${p.titre} (${p.detail})` : p.titre)) : Array.isArray(b.points) ? b.points : String(b.points || '').split('\n').map((x) => x.trim()).filter(Boolean)).slice(0, 100);
-      points.forEach((p, k) => ajouterPoint(id, k + 1, modelePoint(String(p), { type: i.type })));
+      const lignes = (Array.isArray(a.points) && a.points.length ? a.points : source ? groupes(source).flatMap((g) => [...(g.partie ? [g.titre] : []), ...g.points.map((p) => (p.detail ? `${p.titre} (${p.detail})` : p.titre))]) : Array.isArray(b.points) ? b.points : String(b.points || '').split('\n').map((x) => x.trim()).filter(Boolean)).slice(0, 100);
+      // Une ligne « Partie ordinaire » ou « Partie extraordinaire » classe les points qui la suivent.
+      const points = []; let partie = null;
+      for (const l of lignes) { const x = lirePartie(l); if (x) partie = x; else points.push({ titre: String(l), partie }); }
+      points.forEach((p, k) => ajouterPoint(id, k + 1, { ...modelePoint(p.titre, { type: typeDuPoint(i.type, p.partie) }), partie: p.partie }));
       synchroniser(id);
       // Première utilisation : l'identité lue dans la convocation devient celle de l'association.
       if (!assoc.nom && entete.nom) ecrireReglage('association', { ...assoc, nom: entete.nom, titre: entete.titre, adresse: entete.adresse, ville: entete.ville });
@@ -357,14 +363,16 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
     if (!titre) throw new ErreurHttp(400, 'Intitulé obligatoire');
     transaction(db, () => {
       const max = db.prepare('SELECT coalesce(max(ordre), 0) n FROM ag_points WHERE assemblee_id = ?').get(id).n;
-      ajouterPoint(id, max + 1, b.vierge ? { titre, blocs: [] } : modelePoint(titre, { type: ligne(id).type }));
+      const partie = db.prepare('SELECT partie FROM ag_points WHERE assemblee_id = ? ORDER BY ordre DESC, id DESC LIMIT 1').get(id)?.partie || null; // celle du point précédent
+      ajouterPoint(id, max + 1, { ...(b.vierge ? { titre, blocs: [] } : modelePoint(titre, { type: typeDuPoint(ligne(id).type, partie) })), partie });
       journal.inscrire(ctx.auteur, id, 'ordre_du_jour.ajout', { titre });
     });
     return touche(id, ctx);
   }
   function modifierPoint(ctx, id, pid, b) {
-    connus(b, ['titre', 'detail', 'notes']); modifiable(id); const p = lirePoint(id, pid);
-    db.prepare('UPDATE ag_points SET titre=?, detail=?, notes=? WHERE id=?').run(b.titre === undefined ? p.titre : texte(b.titre, 600) || p.titre, b.detail === undefined ? p.detail : texte(b.detail, 1000) || null, b.notes === undefined ? p.notes : texte(b.notes, 4000) || null, pid);
+    connus(b, ['titre', 'detail', 'notes', 'partie']); modifiable(id); const p = lirePoint(id, pid);
+    if (b.partie && !PARTIES[b.partie]) throw new ErreurHttp(400, 'Partie inconnue');
+    db.prepare('UPDATE ag_points SET partie=?, titre=?, detail=?, notes=? WHERE id=?').run(b.partie === undefined ? p.partie : b.partie || null, b.titre === undefined ? p.titre : texte(b.titre, 600) || p.titre, b.detail === undefined ? p.detail : texte(b.detail, 1000) || null, b.notes === undefined ? p.notes : texte(b.notes, 4000) || null, pid);
     return touche(id, ctx);
   }
   function supprimerPoint(ctx, id, pid) {
@@ -609,7 +617,7 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
       id, statut: a.statut, type: TYPES[a.type], date: a.date, heure: a.heure, lieu: a.lieu, debut: a.seance.debut || null, fin: a.seance.fin || null, suspendue: a.statut === 'suspendue',
       association: { nom: cx.entete.nom, titre: cx.entete.titre }, logo: logo ? `${logo.empreinte}.${logo.ext}` : null, projection: p, total: a.points.length,
       effectifs: { voix: cx.actuel.voix, inscrits: cx.actuel.inscrits, requis: cx.actuel.requis, quorum: cx.actuel.quorum, pointe: a.participants.some((x) => x.presence !== 'attendu') },
-      ordre_du_jour: p.mode === 'accueil' ? a.points.map((x) => ({ titre: x.titre, statut: x.statut })) : undefined,
+      ordre_du_jour: p.mode === 'accueil' ? groupes(a).flatMap((g) => g.points.map((x, k) => ({ titre: x.titre, statut: x.statut, partie: k ? undefined : g.titre || undefined }))) : undefined,
       point: pt ? { numero: i + 1, titre: pt.titre, detail: pt.detail, annexes: a.annexes.filter((x) => x.point_id === pt.id).map((x) => ({ numero: x.numero, titre: x.titre })),
         resolutions: pt.blocs.filter((b) => b.type === 'resolution').map((b) => ({ intitule: b.contenu.intitule, etat: b.contenu.etat, adopte: !!b.contenu.resultat?.adopte })) } : null,
       annexe: p.mode === 'annexe' && an ? { numero: an.numero, titre: an.titre, reference: an.reference, version_id: an.version_id, ext: an.rendu_ext && !(an.genre === 'image') ? an.rendu_ext : an.ext, genre: an.rendu_ext === 'pdf' ? 'pdf' : an.genre } : null,
@@ -777,7 +785,7 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
     const m = {
       format: 'lesacag-dossier', version: 1, exporte_le: maintenant(),
       assemblee: { type: a.type, titre: a.titre, date: a.date, heure: a.heure, lieu: a.lieu, distanciel: a.distanciel, regles: a.regles, convocation: { ...a.convocation, signature: undefined }, entete: { nom: a.entete.nom, titre: a.entete.titre, adresse: a.entete.adresse, ville: a.entete.ville, logo: as ? ajouter(`logo.${as.ext}`, stock.lire(as.empreinte, as.ext)) : null } },
-      points: a.points.map((p) => ({ titre: p.titre, detail: p.detail, notes: p.notes, blocs: p.blocs.map((b) => (b.type === 'texte' ? { type: 'texte', contenu: b.contenu } : { type: 'resolution', contenu: { ...b.contenu, etat: 'a_voter', resultat: null, effets: effets(b.contenu.effets), options: b.contenu.options.map((o) => ({ ...o, effets: effets(o.effets) })) } })) })),
+      points: a.points.map((p) => ({ titre: p.titre, detail: p.detail, notes: p.notes, partie: p.partie || undefined, blocs: p.blocs.map((b) => (b.type === 'texte' ? { type: 'texte', contenu: b.contenu } : { type: 'resolution', contenu: { ...b.contenu, etat: 'a_voter', resultat: null, effets: effets(b.contenu.effets), options: b.contenu.options.map((o) => ({ ...o, effets: effets(o.effets) })) } })) })),
       // Les adresses de courriel ne sortent pas de l'application.
       membres: a.participants.map((p) => { const x = lireMembre(p.membre_id); return { civilite: x.civilite, nom: x.nom, prenom: x.prenom, fonction: x.fonction, categorie: x.categorie, a_jour: !!x.a_jour }; }),
       annexes: a.annexes.map((x) => { const v = lireVersion(x.version_id); return { titre: x.titre, point: numeroPoint.get(x.point_id) ?? null, joindre: !!x.joindre, au_cr: !!x.au_cr, nom: v.nom, empreinte: v.empreinte,

@@ -1,7 +1,7 @@
 // LeSacAG — Copyright © 2026 LESACA Julien. Tous droits réservés. Voir le fichier LICENSE.
 // Paragraphes et résolutions d'un point : édition, vote, effets sur l'en-tête. Partagé par Préparation, Séance et Compte rendu.
 import { api, html, icone, fenetre, confirmer, brut, pluriel, heure } from '../noyau.js';
-import { E, agir, chemin, appliquer, vider, fige, saisie, zone, liste, projeter } from '../espace.js';
+import { E, agir, chemin, appliquer, vider, fige, saisie, zone, liste, projeter, mixte } from '../espace.js';
 
 export const MAJORITES = [['simple', 'Majorité simple'], ['deux_tiers', 'Deux tiers des suffrages'], ['trois_quarts', 'Trois quarts des suffrages'], ['absolue_voix', 'Majorité absolue des voix présentes'], ['unanimite', 'Unanimité']];
 const ETATS = { a_voter: 'À voter', votee: 'Votée', ajournee: 'Ajournée', retiree: 'Retirée' };
@@ -104,5 +104,8 @@ async function fenetreEffet(id, option) {
   await modifierBloc(id, option ? { options: c.options.map((o) => (o.id === option ? { ...o, effets } : o)) } : { effets, ...(r.on_siege && r.adresse && c.texte.includes('[adresse]') ? { texte: c.texte.replaceAll('[adresse]', r.adresse.replace(/\s*\n\s*/g, ', ')) } : {}) });
 }
 export async function majoriteGenerale(majorite) {
-  for (const b of E.ag.points.flatMap((p) => p.blocs).filter((x) => x.type === 'resolution' && x.contenu.etat === 'a_voter' && x.contenu.mode === 'vote' && x.contenu.majorite !== majorite)) await modifierBloc(b.id, { majorite });
+  for (const p of E.ag.points) {
+    const m = mixte() && p.partie !== 'extraordinaire' ? 'simple' : majorite;
+    for (const b of p.blocs.filter((x) => x.type === 'resolution' && x.contenu.etat === 'a_voter' && x.contenu.mode === 'vote' && x.contenu.majorite !== m)) await modifierBloc(b.id, { majorite: m });
+  }
 }

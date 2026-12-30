@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS ag_assemblees (
 CREATE TABLE IF NOT EXISTS ag_points (
   id INTEGER PRIMARY KEY, assemblee_id INTEGER NOT NULL REFERENCES ag_assemblees(id) ON DELETE CASCADE, ordre INTEGER NOT NULL,
   titre TEXT NOT NULL, detail TEXT, notes TEXT, statut TEXT NOT NULL DEFAULT 'a_venir' CHECK (statut IN ('a_venir','en_cours','traite','reporte')),
-  debut TEXT, fin TEXT
+  debut TEXT, fin TEXT, partie TEXT CHECK (partie IN ('extraordinaire','ordinaire'))
 );
 CREATE TABLE IF NOT EXISTS ag_blocs (
   id INTEGER PRIMARY KEY, point_id INTEGER NOT NULL REFERENCES ag_points(id) ON DELETE CASCADE, ordre INTEGER NOT NULL,
@@ -55,6 +55,11 @@ CREATE INDEX IF NOT EXISTS ag_points_i ON ag_points(assemblee_id, ordre);
 CREATE INDEX IF NOT EXISTS ag_blocs_i ON ag_blocs(point_id, ordre);
 CREATE INDEX IF NOT EXISTS ag_envois_i ON ag_envois(assemblee_id, document_id);`;
 
+// Bases créées par une version antérieure : colonnes ajoutées depuis, sans toucher aux données.
+function migrer(db) {
+  if (!db.prepare('PRAGMA table_info(ag_points)').all().some((c) => c.name === 'partie')) db.exec("ALTER TABLE ag_points ADD COLUMN partie TEXT CHECK (partie IN ('extraordinaire','ordinaire'))");
+}
+
 // Transaction : tout ou rien. Les appels imbriqués rejoignent la transaction en cours.
 function transaction(db, f) {
   if (db.isTransaction) return f();
@@ -62,4 +67,4 @@ function transaction(db, f) {
   try { const r = f(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
 
-module.exports = { SCHEMA, transaction };
+module.exports = { SCHEMA, migrer, transaction };

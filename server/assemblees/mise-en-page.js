@@ -157,7 +157,7 @@ class Mise {
       case 'h2': this.place(64); this.y += 6; this.para(n.texte, { corps: 11, base: 'g', aligne: 'g', encre: C.titre, apres: 4 }); break;
       case 'p': if (n.reserve || /:\s*$/.test(n.texte)) this.place(n.reserve || 48); this.para(n.texte, { corps: n.petit ? 8.8 : 10, base: n.italique ? 'i' : 'n', aligne: n.centre ? 'c' : 'j', encre: n.petit ? C.doux : undefined }); break;
       case 'puces': n.items.forEach((s, i) => { this.para(s, { marque: { t: '•', x: M.g + 8 }, x: M.g + 20, largeur: L - 20, apres: i === n.items.length - 1 ? 6 : 1.5 }); }); break;
-      case 'numeros': n.items.forEach((s, i) => { const k = `${i + 1}.`, police = n.gras ? 'g' : 'n'; this.para(s, { marque: { t: k, x: M.g + 24 - doc.largeur(k, police, 10), police }, x: M.g + 31, largeur: L - 31, aligne: 'g', base: n.gras ? 'g' : 'n', apres: i === n.items.length - 1 ? 6 : 1 }); }); break;
+      case 'numeros': n.items.forEach((s, i) => { const k = `${(n.debut || 1) + i}.`, police = n.gras ? 'g' : 'n'; this.para(s, { marque: { t: k, x: M.g + 24 - doc.largeur(k, police, 10), police }, x: M.g + 31, largeur: L - 31, aligne: 'g', base: n.gras ? 'g' : 'n', apres: i === n.items.length - 1 ? 6 : 1 }); }); break;
       case 'encadre': {
         this.place(n.lignes.length * 15 + 16);
         this.para(' ', { x: M.g + 12, largeur: L - 24, apres: 6 });

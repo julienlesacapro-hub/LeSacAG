@@ -5,6 +5,7 @@
 const { dateLongue, dateSimple, heureFr, heureTexte, dateHeureFr, pluriel } = require('../lib/commun');
 const { effectifs, phraseResultat, enteteEnVigueur, bureauSeance, FRACTIONS } = require('./votes');
 
+const { groupes } = require('./parties');
 const TYPES = { age: 'assemblée générale extraordinaire', ago: 'assemblée générale ordinaire', mixte: 'assemblée générale mixte', autre: 'assemblée générale' };
 const PRESENCES = { present: 'Présent', represente: 'Représenté', excuse: 'Excusé', absent: 'Absent', attendu: 'Non pointé' };
 const CATEGORIES = { actif: 'Membre actif', bienfaiteur: 'Membre bienfaiteur', honneur: 'Membre d\'honneur', invite: 'Invité' };
@@ -19,6 +20,7 @@ function contexte(ag) {
   const nom = (id) => ag.participants.find((p) => p.membre_id === id)?.nom || null;
   const f = FRACTIONS[ag.regles.quorum] || FRACTIONS.moitie;
   const constat = ag.regles.quorum === 'aucun' ? 'aucun quorum n\'étant requis, l\'assemblée peut valablement délibérer'
+    : ag.type === 'mixte' ? `le quorum requis pour la partie extraordinaire (${f.texte} des membres disposant du droit de vote, soit ${eff.requis}) ${eff.quorum ? 'est atteint et celle-ci peut valablement délibérer' : 'n\'est pas atteint'}`
     : `le quorum requis (${f.texte} des membres disposant du droit de vote, soit ${eff.requis}) ${eff.quorum ? 'est atteint et l\'assemblée peut valablement délibérer' : 'n\'est pas atteint'}`;
   return { eff, actuel, liste, bureau, president: nom(bureau.president_id), secretaire: nom(bureau.secretaire_id), entete: enteteEnVigueur(ag.entete, ag.points), constat };
 }
@@ -77,12 +79,14 @@ function composerCr(ag) {
   if (v.voix) n.push({ t: 'p', texte: `${ag.seance.constat ? 'À l\'ouverture de la séance : ' : ''}${pluriel(e.presents, 'membre votant présent', 'membres votants présents')} et ${e.representes ? pluriel(e.representes, 'membre représenté', 'membres représentés') : 'aucun membre représenté'}, soit ${pluriel(e.voix, 'voix', 'voix')} sur ${pluriel(e.inscrits, 'membre disposant du droit de vote', 'membres disposant du droit de vote')}. ${cx.constat.charAt(0).toUpperCase()}${cx.constat.slice(1)}.` });
 
   n.push({ t: 'h1', texte: 'Ordre du jour' });
-  n.push({ t: 'numeros', items: ag.points.map((p) => p.titre) });
+  n.push(...ordreDuJour(ag, (p) => p.titre));
 
   n.push({ t: 'h1', texte: 'Délibérations' });
   const annexes = ag.annexes.filter((a) => a.au_cr);
   let numero = 0;
+  const titres = new Map(groupes(ag).filter((g) => g.titre).map((g) => [g.debut - 1, g.titre]));
   ag.points.forEach((p, i) => {
+    if (titres.has(i)) n.push({ t: 'h1', texte: titres.get(i), point: p.id });
     n.push({ t: 'h2', texte: `${i + 1}. ${p.titre}`, point: p.id });
     if (p.statut === 'reporte') n.push({ t: 'p', texte: 'Ce point est reporté à une séance ultérieure.', italique: true, point: p.id });
     for (const b of p.blocs) {
@@ -110,6 +114,9 @@ function composerCr(ag) {
   return { noeuds: n, entete: cx.entete, contexte: cx };
 }
 
+// Ordre du jour numéroté ; une assemblée mixte y distingue ses parties, la numérotation continue de l'une à l'autre.
+const ordreDuJour = (ag, libelle, gras = false) => groupes(ag).flatMap((g) => [...(g.titre ? [{ t: 'p', texte: `**${g.titre}**`, reserve: 60 }] : []), { t: 'numeros', gras, debut: g.debut, items: g.points.map(libelle) }]);
+
 // Mentions restant à compléter dans le document composé.
 function aCompleter(noeuds) {
   const out = [];
@@ -129,7 +136,7 @@ function composerConvocation(ag) {
   n.push({ t: 'p', texte: `J'ai le plaisir de vous convoquer à l'${nomAg.toLowerCase()} de notre association${entete.nom ? ` ${entete.nom}` : ''}, qui se tiendra :` });
   n.push({ t: 'encadre', lignes: [['Date', ag.date ? `${dateLongue(ag.date)}${ag.heure ? ` à ${heureTexte(ag.heure)}` : ''}` : '[date]'], ['Lieu', ag.lieu || '[lieu]'], ['Accès à distance', ag.distanciel || 'aucun']] });
   n.push({ t: 'h1', texte: 'Ordre du jour' });
-  n.push({ t: 'numeros', gras: true, items: ag.points.map((p) => (p.detail ? `${p.titre} (${p.detail})` : p.titre)) });
+  n.push(...ordreDuJour(ag, (p) => (p.detail ? `${p.titre} (${p.detail})` : p.titre), true));
   if (c.informations) { n.push({ t: 'h1', texte: 'Informations pratiques et pouvoir' }); n.push(...paragraphes(c.informations)); }
   const docs = ag.annexes.filter((a) => a.joindre);
   if (docs.length) n.push({ t: 'p', petit: true, texte: `**Documents joints :** ${docs.map((a) => `Annexe ${a.numero} – ${a.titre}`).join(' ; ')}.` });

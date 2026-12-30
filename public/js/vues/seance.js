@@ -1,7 +1,7 @@
 // LeSacAG — Copyright © 2026 LESACA Julien. Tous droits réservés. Voir le fichier LICENSE.
 // Conduite de la séance : horodatage, point en cours, votes, écran projeté.
 import { api, html, icone, confirmer, fenetre, heure, hhmm, toast, brut, pluriel } from '../noyau.js';
-import { E, agir, chemin, appliquer, vider, fige, zone, projeter } from '../espace.js';
+import { E, agir, chemin, appliquer, vider, fige, zone, projeter, mixte, PARTIES, debutDePartie } from '../espace.js';
 import { editeurPoint, actions as blocs } from './blocs.js';
 import { ouvrirAnnexe } from './annexes.js';
 import { jauge } from './participants.js';
@@ -22,8 +22,8 @@ export function rendre() {
   const i = a.points.indexOf(p), docs = a.annexes.filter((x) => x.point_id === p.id), pr = a.projection, seance = a.statut === 'en_seance';
   return html`${bandeau()}<div class="conduite">
     <nav class="odj" aria-label="Ordre du jour" data-defil="odj"><select data-ch="aller-point" class="odj-mobile" aria-label="Point affiché">${a.points.map((x, k) => html`<option value="${x.id}" ${x === p ? brut('selected') : ''}>${k + 1}. ${x.titre}${PUCES[x.statut] ? ` (${PUCES[x.statut]})` : ''}</option>`)}</select>
-      <ol>${a.points.map((x, k) => html`<li><button data-a="voir-point" data-id="${x.id}" class="${x.statut}" ${x === p ? html`aria-current="true"` : ''}><i>${x.statut === 'traite' ? icone('ok', 14) : k + 1}</i><span>${x.titre}</span></button></li>`)}</ol></nav>
-    <article class="point-courant"><header><p>Point ${i + 1} sur ${a.points.length}${p.debut ? ` · commencé à ${heure(p.debut)}` : ''}${p.fin && p.statut !== 'en_cours' ? `, ${PUCES[p.statut]} à ${heure(p.fin)}` : ''}</p><h2>${p.titre}</h2>${p.detail ? html`<p class="detail">${p.detail}</p>` : ''}
+      <ol>${a.points.map((x, k) => html`${debutDePartie(k) ? html`<li class="partie">${debutDePartie(k)}</li>` : ''}<li><button data-a="voir-point" data-id="${x.id}" class="${x.statut}" ${x === p ? html`aria-current="true"` : ''}><i>${x.statut === 'traite' ? icone('ok', 14) : k + 1}</i><span>${x.titre}</span></button></li>`)}</ol></nav>
+    <article class="point-courant"><header><p>${mixte() && p.partie ? `${PARTIES.find(([k]) => k === p.partie)[1]} · ` : ''}Point ${i + 1} sur ${a.points.length}${p.debut ? ` · commencé à ${heure(p.debut)}` : ''}${p.fin && p.statut !== 'en_cours' ? `, ${PUCES[p.statut]} à ${heure(p.fin)}` : ''}</p><h2>${p.titre}</h2>${p.detail ? html`<p class="detail">${p.detail}</p>` : ''}
       ${seance ? html`<div class="actions">${p.statut === 'en_cours' ? html`<button class="btn principal" data-a="suivant" data-id="${p.id}">${i < a.points.length - 1 ? 'Terminer et passer au suivant' : 'Terminer ce point'}${icone('droite')}</button>` : html`<button class="btn principal" data-a="demarrer" data-id="${p.id}">${icone('lecture')}${p.statut === 'a_venir' ? 'Aborder ce point' : 'Reprendre ce point'}</button>`}${p.statut === 'reporte' ? html`<button class="btn" data-a="remettre-point" data-id="${p.id}">Annuler le report</button>` : html`<button class="btn" data-a="reporter" data-id="${p.id}">Reporter</button>`}</div>` : ''}</header>
       ${p.notes || !fige() ? html`<details class="notes" data-cle="notes${p.id}" ${p.notes ? brut('open') : ''}><summary>Notes de préparation <em>visibles de vous seuls</em></summary>${zone(`point:${p.id}:notes`, p.notes, { 'aria-label': 'Notes de préparation', placeholder: 'Rappels pour la conduite de la séance' })}</details>` : ''}
       ${editeurPoint(p, { vote: true })}</article>

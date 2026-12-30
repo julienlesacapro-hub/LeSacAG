@@ -13,7 +13,7 @@ const pied = (e) => html`<footer class="pied">${e.statut === 'preparation' ? htm
 
 const VUES = {
   accueil: (e) => html`<section class="accueil"><div class="titre">${e.logo ? html`<img src="/api/logo/${e.logo}" alt="">` : ''}<h1>${e.type.replace(/^./, (x) => x.toUpperCase())}</h1><p class="assoc">${e.association.nom}</p><p>${e.date ? dateFr(e.date) : ''}</p><p class="lieu">${e.lieu}</p></div>
-    <ol class="odj ${e.total > 9 ? 'deux' : ''}">${e.ordre_du_jour.map((p, i) => html`<li class="${p.statut}"><i>${i + 1}</i><span>${p.titre}</span></li>`)}</ol></section>`,
+    <ol class="odj ${e.total > 9 ? 'deux' : ''}">${e.ordre_du_jour.map((p, i) => html`${p.partie ? html`<li class="partie">${p.partie}</li>` : ''}<li class="${p.statut}"><i>${i + 1}</i><span>${p.titre}</span></li>`)}</ol></section>`,
   point: (e) => (e.point ? html`<section class="point"><p class="rang">Point ${e.point.numero} sur ${e.total}</p><h1>${e.point.titre}</h1>${e.point.detail ? html`<p class="detail">${e.point.detail}</p>` : ''}
     ${e.point.resolutions.length ? html`<ul class="resolutions">${e.point.resolutions.map((r) => html`<li class="${r.etat} ${r.adopte ? 'oui' : 'non'}"><span>${r.intitule}</span><b>${{ votee: r.adopte ? 'Adoptée' : 'Rejetée', ajournee: 'Ajournée', retiree: 'Retirée', a_voter: 'À voter' }[r.etat]}</b></li>`)}</ul>` : ''}
     ${e.point.annexes.length ? html`<p class="docs">Documents : ${e.point.annexes.map((a) => `annexe ${a.numero} – ${a.titre}`).join(' ; ')}</p>` : ''}</section>` : VUES.accueil(e)),

@@ -13,7 +13,7 @@ const VALEURS = {
   'regles:quorum': 'tiers', 'regles:majorite': 'trois_quarts', 'regles:pouvoirs_max': '4', 'regles:delai_convocation': '21', 'regles:verifiees': true, 'regles:titre_document': 'Procès-verbal',
   'convocation:date_envoi': '2031-04-01', 'convocation:signataire': 'Signataire essayé', 'convocation:cloture': 'Clôture essayée', 'convocation:informations': 'Informations essayées',
   'entete:nom': 'Nom essayé', 'entete:titre': 'Titre long essayé', 'entete:adresse': '1 rue de l\'Essai', 'entete:ville': 'Essaiville',
-  'point:titre': 'Point essayé', 'point:detail': 'Détail essayé', 'point:notes': 'Note essayée',
+  'point:titre': 'Point essayé', 'point:detail': 'Détail essayé', 'point:notes': 'Note essayée', 'point:partie': 'extraordinaire',
   'annexe:titre': 'Annexe essayée', 'annexe:au_cr': false, 'annexe:joindre': false, 'annexe:point_id': null,
   'bloc:texte': 'Texte essayé', 'bloc:intitule': 'Intitulé essayé', 'bloc:majorite': 'unanimite', 'bloc:mode': 'choix', 'bloc:scrutin': 'secret', 'bloc:sieges': '3',
 };

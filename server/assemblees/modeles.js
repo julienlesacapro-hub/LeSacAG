@@ -42,6 +42,10 @@ const THEMES = [
   [/logo|identite visuelle/, () => ({ blocs: [
     T('Le projet de logo est projeté en séance et commenté. [Remarques des membres].'),
     R('Adoption du logo', 'L\'assemblée générale adopte le logo présenté en annexe. Il remplace toute identité visuelle antérieure sur les documents, le site internet et les supports de l\'association.', { effets: [{ type: 'logo', annexe_id: null }] })] })],
+  [/^election .*(conseil d'administration|administrateurs)/, (ctx, titre) => ({ blocs: [
+    T('Les candidatures reçues sont présentées : [noms].'),
+    R(titre.replace(/,.*$/, ''), 'L\'assemblée générale élit les administrateurs suivants, pour la durée prévue par les statuts.', { mode: 'choix', sieges: 3, options: [{ id: 'a', libelle: '[Prénom NOM]', effets: [] }] })],
+    notes: 'Réglez le nombre de sièges d\'après les statuts. Tout changement dans l\'administration de l\'association se déclare dans les trois mois (loi du 1er juillet 1901, art. 5).' })],
   [/reglement interieur/, () => ({ blocs: [
     T('Le projet de règlement intérieur, joint à la convocation ou projeté en séance, est présenté dans ses grandes lignes : [points saillants].'),
     R('Règlement intérieur', 'L\'assemblée générale approuve le règlement intérieur dans la version annexée au présent compte rendu.')],

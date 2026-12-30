@@ -26,6 +26,16 @@ Les adresses de courriel ne servent qu'à l'envoi. Elles n'apparaissent ni dans 
 - **Effet d'une résolution** : logo, siège, nom ou titre de l'association, bureau de séance. Une résolution peut avoir plusieurs effets.
 - **Règles de vote** : recopiez le quorum, la majorité, le nombre de pouvoirs et le délai de convocation **des statuts en vigueur le jour de l'assemblée**, pas du projet soumis au vote. Cochez ensuite « vérifiées ».
 
+### Assemblée mixte
+
+Une assemblée mixte réunit le même jour une assemblée extraordinaire (statuts) et une assemblée ordinaire (comptes, cotisations, élections). Avec le type **Mixte** :
+
+- chaque point porte sa **partie** : ouverture de la séance, partie extraordinaire ou partie ordinaire. Les intertitres apparaissent dans la convocation, le compte rendu et la projection ; la numérotation continue d'une partie à l'autre.
+- le **quorum** et la **majorité** saisis sont ceux de la partie extraordinaire. Les autres résolutions sont proposées à la majorité simple. Si vos statuts fixent un quorum pour la partie ordinaire, vérifiez-le vous-même : l'application n'en calcule qu'un.
+- après un changement de partie, le bouton « Appliquer cette majorité à la partie extraordinaire, et la majorité simple au reste » met à jour les résolutions encore à voter.
+
+À la création, une ligne « Partie extraordinaire » ou « Partie ordinaire » (ou « À titre extraordinaire », « À titre ordinaire ») dans la convocation, ou dans la liste des points, classe les points qui la suivent.
+
 ## 4. Annexes
 
 Onglet **Annexes** : PDF, Word, PowerPoint, Excel, images, vidéos, pages web. Chaque annexe reçoit une référence stable (`AGE-2031-03-22-A01`) et une empreinte SHA-256. Le menu « ⋯ » permet de déposer une nouvelle version, ou une version PDF faite avec Word ou PowerPoint quand la conversion automatique ne convient pas.

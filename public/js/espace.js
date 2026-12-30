@@ -4,6 +4,10 @@ import { api, html, echec, toast, fenetre, brut, echapper, CLIENT, ErreurApi } f
 import { requeteDe } from './cles.js';
 
 export const E = { ag: null, onglet: 'preparation', point: null, votes: new Map(), brouillons: new Map(), etat: 'ok' };
+// Assemblée mixte : intertitre à afficher avant un point, s'il ouvre une nouvelle partie.
+export const PARTIES = [['', 'Ouverture de la séance'], ['extraordinaire', 'Partie extraordinaire'], ['ordinaire', 'Partie ordinaire']];
+export const mixte = () => E.ag.type === 'mixte';
+export const debutDePartie = (i) => { const l = E.ag.points, x = l[i].partie || ''; return mixte() && l.some((p) => p.partie) && (!i || (l[i - 1].partie || '') !== x) ? (x || !i ? PARTIES.find(([k]) => k === x)[1] : 'Autres points') : null; };
 export const chemin = (suite = '') => `/api/assemblees/${E.ag.id}${suite}`;
 export const fige = () => ['final', 'archivee'].includes(E.ag.statut);
 

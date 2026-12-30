@@ -3,6 +3,7 @@
 // Lecture d'une convocation (Word, ou texte extrait d'un PDF par le navigateur) : association, date, heure, lieu,
 // ordre du jour, limite des pouvoirs, signataire. Ce qui n'est pas trouvé reste vide et se complète à l'écran.
 const { texte } = require('../lib/commun');
+const { PARTIES, lirePartie } = require('./parties');
 
 const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
 const sansAccent = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’`]/g, '\'');
@@ -54,12 +55,15 @@ function analyserConvocation(lignes) {
   const debut = L.findIndex((l) => /^ordre du jour/.test(sansAccent(l.texte)));
   if (debut >= 0) {
     for (const l of L.slice(debut + 1)) {
+      const partie = lirePartie(l.texte);
+      if (partie) { r.points.push(PARTIES[partie]); continue; }
+      if (!l.liste && !r.points.length && /^ouverture( de la seance)?\s*:?$/.test(sansAccent(l.texte))) continue; // intertitre
       const num = l.texte.match(/^(\d{1,2})\s*[.)°-]\s*(.+)$/);
       // Un intertitre peut lui aussi être mis en liste dans Word : il se reconnaît à son texte ou à ses majuscules.
       if (/^(informations pratiques|conformement a|comptant sur|comptant vivement|bon de pouvoir|vote par procuration)/.test(sansAccent(l.texte))) break;
       if (!num && estTitre(l.texte) && !(r.points.length && estTitre(r.points[0])) && (r.points.length || !l.liste)) break;
       if (l.liste || num) r.points.push(num ? num[2] : l.texte);
-      else if (r.points.length) r.points[r.points.length - 1] += ` ${l.texte}`;
+      else if (r.points.length && !lirePartie(r.points.at(-1))) r.points[r.points.length - 1] += ` ${l.texte}`;
       else r.points.push(l.texte);
     }
     r.points = r.points.map((p) => p.replace(/\s+/g, ' ').trim().slice(0, 600));
