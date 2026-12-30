@@ -1,6 +1,7 @@
 // LeSacAG — Copyright © 2026 LESACA Julien. Tous droits réservés. Voir le fichier LICENSE.
 // État de l'assemblée ouverte : lecture, enregistrement automatique des champs, synchronisation entre appareils.
 import { api, html, echec, toast, fenetre, brut, echapper, CLIENT, ErreurApi } from './noyau.js';
+import { requeteDe } from './cles.js';
 
 export const E = { ag: null, onglet: 'preparation', point: null, votes: new Map(), brouillons: new Map(), etat: 'ok' };
 export const chemin = (suite = '') => `/api/assemblees/${E.ag.id}${suite}`;
@@ -40,14 +41,7 @@ export const case_ = (cle, v, libelle) => html`<label class="case"><input type="
 export const champ = (libelle, contenu, aide = '') => html`<label class="champ"><span>${libelle}</span>${contenu}${aide ? html`<small>${aide}</small>` : ''}</label>`;
 
 const blocDe = (id) => E.ag.points.flatMap((p) => p.blocs).find((b) => b.id === +id);
-function requete(cle, v) {
-  const [quoi, id, k] = cle.split(':');
-  if (quoi === 'ag') return ['PATCH', chemin(), { [k]: v }];
-  if (['regles', 'convocation', 'entete'].includes(quoi)) return ['PATCH', chemin(), { [quoi]: { [k]: v } }];
-  if (quoi === 'point') return ['PATCH', chemin(`/points/${id}`), { [k]: v }];
-  if (quoi === 'annexe') return ['PATCH', chemin(`/annexes/${id}`), { [k]: v }];
-  return ['PATCH', chemin(`/blocs/${id}`), { rev: E.brouillons.get(cle).rev, contenu: { [k]: v } }];
-}
+function requete(cle, v) { const [m, suite, corps] = requeteDe(cle, v, E.brouillons.get(cle)?.rev); return [m, chemin(suite), corps]; }
 export function saisir(cle, v, tout_de_suite = false) {
   const b = E.brouillons.get(cle);
   E.brouillons.set(cle, { v, rev: b?.rev ?? (cle.startsWith('bloc:') ? blocDe(cle.split(':')[1])?.rev : undefined) });

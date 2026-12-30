@@ -1,0 +1,48 @@
+# Le jour J
+
+## Matériel conseillé
+
+- Un ordinateur portable qui exécute l'application, branché sur secteur, relié au projecteur ou au second écran.
+- Une tablette pour conduire la séance et faire signer (facultatif : l'ordinateur suffit).
+- Un partage de connexion ou un routeur personnel. L'accès à internet n'est nécessaire que pour envoyer les courriels.
+
+## Réseau
+
+L'ordinateur et la tablette doivent être sur le **même réseau**. Sans HTTPS, les échanges ne sont pas chiffrés : **n'utilisez pas le Wi-Fi de l'hôtel**, utilisez votre propre partage de connexion, protégé par un mot de passe. Beaucoup de Wi-Fi d'hôtel empêchent d'ailleurs les appareils de se joindre entre eux.
+
+Au premier lancement, le pare-feu de l'ordinateur peut demander l'autorisation d'accepter les connexions : acceptez pour les réseaux **privés** seulement.
+
+Pour relier la tablette : **Autre appareil** affiche un QR code. L'appareil demande ensuite l'identifiant et le mot de passe.
+
+## Second écran
+
+**Avec l'ordinateur** : régler l'affichage sur **Étendre** (Windows : touches Windows + P). Dans l'application, **Écran › Ouvrir l'écran de projection** ouvre une fenêtre à faire glisser sur le second écran, puis à passer en plein écran.
+
+**Avec une tablette ou un autre appareil** : ouvrir le lien ou le QR code de l'écran de projection. Ce lien ne donne accès qu'à ce qui est projeté, sans mot de passe.
+
+Un iPad relié à un projecteur recopie son propre écran : tout le monde verrait vos notes. Utilisez alors un second appareil pour la projection.
+
+Vous choisissez ce que voit la salle : ordre du jour, point en cours, texte du point, annexe, vote, compte rendu ou écran noir. Vos notes et les adresses n'y apparaissent jamais.
+
+## Avant l'ouverture
+
+- [ ] Répétition complète la veille, sur une **copie** : Clôture et envoi › Exporter le dossier, puis Assemblées › Ouvrir un dossier de séance. Retirer la copie ensuite (Préparation › Retirer l'assemblée).
+- [ ] Règles de vote vérifiées dans les statuts en vigueur.
+- [ ] Cotisations à jour dans l'écran Membres.
+- [ ] Chaque annexe ouverte une fois sur le grand écran, vidéo et son compris.
+- [ ] Message d'essai envoyé et reçu.
+- [ ] Mise en veille de l'ordinateur désactivée.
+- [ ] Feuille d'émargement (l'application n'en produit pas) et bons de pouvoir imprimés.
+- [ ] Copie du dossier `donnees` sur une clé USB chiffrée.
+- [ ] Compte rendu imprimé, au cas où.
+
+## En cas d'incident
+
+| Situation | Que faire |
+|---|---|
+| La tablette perd le réseau | Le texte saisi reste à l'écran et repart seul au retour du réseau. On peut continuer sur l'ordinateur. |
+| L'ordinateur redémarre | Relancer l'application : tout ce qui est marqué « Enregistré » est conservé, y compris l'heure d'ouverture. |
+| La projection se fige | Recharger la page de projection. |
+| Un document ne s'affiche pas | Déposer sa version PDF (menu « ⋯ » de l'annexe). |
+| Un vote a été mal saisi | Annuler le vote, le ressaisir. Les deux opérations restent au journal. |
+| Plus rien ne fonctionne | Continuer sur papier, ressaisir ensuite et corriger les heures. |

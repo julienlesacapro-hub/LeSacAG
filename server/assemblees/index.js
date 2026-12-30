@@ -215,6 +215,12 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
   }
 
   // ------------------------------------------------------------------ création
+  // Un champ inconnu est refusé : répondre « enregistré » sans rien enregistrer ferait perdre une saisie.
+  function connus(b, champs) {
+    if (!b || typeof b !== 'object' || Array.isArray(b)) throw new ErreurHttp(400, 'Champs attendus');
+    const k = Object.keys(b).find((x) => !champs.includes(x));
+    if (k !== undefined) throw new ErreurHttp(400, `Champ inconnu : ${String(k).slice(0, 40)}`);
+  }
   function infos(b, base = {}) {
     const r = { ...base };
     if (b.type !== undefined) { if (!TYPES[b.type]) throw new ErreurHttp(400, 'Type d\'assemblée inconnu'); r.type = b.type; }
@@ -289,6 +295,10 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
   const analyserTexte = (ctx, b) => { if (!Array.isArray(b.lignes) || b.lignes.length > 5000) throw new ErreurHttp(400, 'Texte de la convocation attendu'); return analyserConvocation(b.lignes); };
 
   function modifier(ctx, id, b) {
+    connus(b, ['type', 'titre', 'date', 'heure', 'lieu', 'distanciel', 'regles', 'convocation', 'entete']);
+    if (b.regles) connus(b.regles, ['quorum', 'majorite', 'pouvoirs_max', 'delai_convocation', 'verifiees', 'titre_document']);
+    if (b.convocation) connus(b.convocation, ['formule', 'informations', 'conclusion', 'signataire', 'cloture', 'date_envoi', 'signature']);
+    if (b.entete) connus(b.entete, ['nom', 'titre', 'adresse', 'ville', 'reprendre_logo']);
     const a = modifiable(id), i = infos(b, a);
     transaction(db, () => {
       db.prepare('UPDATE ag_assemblees SET type=?, titre=?, date=?, heure=?, lieu=?, distanciel=? WHERE id=?').run(i.type, i.titre, i.date, i.heure, i.lieu, i.distanciel, id);
@@ -353,7 +363,7 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
     return touche(id, ctx);
   }
   function modifierPoint(ctx, id, pid, b) {
-    modifiable(id); const p = lirePoint(id, pid);
+    connus(b, ['titre', 'detail', 'notes']); modifiable(id); const p = lirePoint(id, pid);
     db.prepare('UPDATE ag_points SET titre=?, detail=?, notes=? WHERE id=?').run(b.titre === undefined ? p.titre : texte(b.titre, 600) || p.titre, b.detail === undefined ? p.detail : texte(b.detail, 1000) || null, b.notes === undefined ? p.notes : texte(b.notes, 4000) || null, pid);
     return touche(id, ctx);
   }
@@ -386,9 +396,10 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
     // Deux personnes sur le même paragraphe : la seconde est prévenue au lieu d'écraser le travail de la première.
     if (b.rev !== undefined && +b.rev !== bloc.rev) throw new ErreurHttp(409, 'Ce paragraphe vient d\'être modifié sur un autre appareil', { actuel: bloc.contenu, rev: bloc.rev });
     let c;
-    if (bloc.type === 'texte') c = { texte: texte(b.contenu?.texte, 20000) };
+    if (bloc.type === 'texte') { connus(b.contenu, ['texte']); if (b.contenu.texte === undefined) throw new ErreurHttp(400, 'Texte attendu'); c = { texte: texte(b.contenu.texte, 20000) }; }
     else {
-      c = normaliserResolution(b.contenu || {}, bloc.contenu);
+      connus(b.contenu, ['intitule', 'texte', 'mode', 'majorite', 'scrutin', 'sieges', 'options', 'effets']);
+      c = normaliserResolution(b.contenu, bloc.contenu);
       if (bloc.contenu.etat === 'votee' && ['mode', 'majorite', 'options', 'sieges', 'texte', 'intitule', 'scrutin'].some((k) => stable(c[k]) !== stable(bloc.contenu[k]))) throw new ErreurHttp(409, 'Résolution déjà votée : annulez le vote pour la modifier');
     }
     db.prepare('UPDATE ag_blocs SET contenu = ?, rev = rev + 1, modifie_le = ? WHERE id = ?').run(JSON.stringify(c), maintenant(), bid);
@@ -553,7 +564,7 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
     return touche(id, ctx);
   }
   function modifierAnnexe(ctx, id, aid, b) {
-    modifiable(id); const x = lireAnnexe(id, aid);
+    connus(b, ['titre', 'point_id', 'joindre', 'au_cr']); modifiable(id); const x = lireAnnexe(id, aid);
     db.prepare('UPDATE ag_annexes SET titre=?, point_id=?, joindre=?, au_cr=? WHERE id=?').run(b.titre === undefined ? x.titre : texte(b.titre, 200) || x.titre, b.point_id === undefined ? x.point_id : b.point_id ? lirePoint(id, +b.point_id).id : null,
       b.joindre === undefined ? x.joindre : b.joindre ? 1 : 0, b.au_cr === undefined ? x.au_cr : b.au_cr ? 1 : 0, aid);
     return touche(id, ctx);
