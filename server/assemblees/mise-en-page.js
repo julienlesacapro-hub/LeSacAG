@@ -108,10 +108,11 @@ class Mise {
     vider();
   }
 
-  para(s, { corps = 10, base = 'n', x = M.g, largeur = L, aligne = 'j', apres = 6, encre, fond, barre, inter = 1.38 } = {}) {
+  para(s, { corps = 10, base = 'n', x = M.g, largeur = L, aligne = 'j', apres = 6, encre, fond, barre, inter = 1.38, marque } = {}) {
     const ls = this.lignes(s, corps, base, largeur), h = corps * inter;
     ls.forEach((l, i) => {
       this.place(i === 0 && ls.length > 1 ? 2 * h : h);
+      if (i === 0 && marque) this.doc.texte(marque.t, marque.x, this.y + 10, { police: marque.police || 'n' });
       if (fond) this.doc.rect(x - 12, this.y, largeur + 24, h + (i === ls.length - 1 ? apres : 0) + 0.3, { fond });
       if (barre) this.doc.rect(x - 12, this.y, 3, h + (i === ls.length - 1 ? apres : 0) + 0.3, { fond: barre });
       this.ecrireLigne(l, x, this.y + corps * 0.95 + (h - corps * 1.2) / 2, { corps, largeur, encre, aligne: aligne === 'j' && i === ls.length - 1 ? 'g' : aligne });
@@ -154,9 +155,9 @@ class Mise {
         doc.ligne(M.g, this.y, A4.l - M.d, this.y, { trait: C.filet, epaisseur: 1 }); this.y += 9;
         break;
       case 'h2': this.place(64); this.y += 6; this.para(n.texte, { corps: 11, base: 'g', aligne: 'g', encre: C.titre, apres: 4 }); break;
-      case 'p': if (n.reserve) this.place(n.reserve); this.para(n.texte, { corps: n.petit ? 8.8 : 10, base: n.italique ? 'i' : 'n', aligne: n.centre ? 'c' : 'j', encre: n.petit ? C.doux : undefined }); break;
-      case 'puces': n.items.forEach((s, i) => { this.place(14); doc.texte('•', M.g + 8, this.y + 10, {}); this.para(s, { x: M.g + 20, largeur: L - 20, apres: i === n.items.length - 1 ? 6 : 1.5 }); }); break;
-      case 'numeros': n.items.forEach((s, i) => { this.place(14); const k = `${i + 1}.`; doc.texte(k, M.g + 24 - doc.largeur(k, n.gras ? 'g' : 'n', 10), this.y + 10, { police: n.gras ? 'g' : 'n' }); this.para(s, { x: M.g + 31, largeur: L - 31, aligne: 'g', base: n.gras ? 'g' : 'n', apres: i === n.items.length - 1 ? 6 : 1 }); }); break;
+      case 'p': if (n.reserve || /:\s*$/.test(n.texte)) this.place(n.reserve || 48); this.para(n.texte, { corps: n.petit ? 8.8 : 10, base: n.italique ? 'i' : 'n', aligne: n.centre ? 'c' : 'j', encre: n.petit ? C.doux : undefined }); break;
+      case 'puces': n.items.forEach((s, i) => { this.para(s, { marque: { t: '•', x: M.g + 8 }, x: M.g + 20, largeur: L - 20, apres: i === n.items.length - 1 ? 6 : 1.5 }); }); break;
+      case 'numeros': n.items.forEach((s, i) => { const k = `${i + 1}.`, police = n.gras ? 'g' : 'n'; this.para(s, { marque: { t: k, x: M.g + 24 - doc.largeur(k, police, 10), police }, x: M.g + 31, largeur: L - 31, aligne: 'g', base: n.gras ? 'g' : 'n', apres: i === n.items.length - 1 ? 6 : 1 }); }); break;
       case 'encadre': {
         this.place(n.lignes.length * 15 + 16);
         this.para(' ', { x: M.g + 12, largeur: L - 24, apres: 6 });

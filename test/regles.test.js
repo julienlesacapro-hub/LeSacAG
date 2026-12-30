@@ -5,6 +5,7 @@ const { effectifs, depouiller, phraseResultat, enteteEnVigueur, bureauSeance } =
 const { analyserConvocation } = require('../server/assemblees/convocation');
 const { modelePoint } = require('../server/assemblees/modeles');
 const { instantLocal, dateHeureFr, estDate } = require('../server/lib/commun');
+const { controler } = require('../server/assemblees/annexes');
 const { CONVOCATION } = require('./helpers/app');
 
 const p = (membre_id, presence = 'present', o = {}) => ({ membre_id, nom: `M${membre_id}`, votant: 1, presence, mandataire_id: null, depart: null, ...o });
@@ -83,4 +84,12 @@ test('dates : heure d\'été et heure d\'hiver', () => {
   assert.equal(instantLocal('2031-07-14', '18:00'), '2031-07-14T16:00:00.000Z');
   assert.equal(dateHeureFr('2031-01-14T17:05:00.000Z'), '14 janvier 2031 à 18 h 05');
   assert.equal(estDate('2031-02-30'), false);
+});
+
+test('annexes : contrôle du contenu selon l\'extension', () => {
+  assert.equal(controler('page.htm', Buffer.from('<!doctype html><html></html>')), 'html');
+  assert.equal(controler('fragment.html', Buffer.from('<title>Formulaire</title><p>Texte</p>')), 'html');
+  assert.throws(() => controler('page.html', Buffer.from('%PDF-1.7 ceci est un PDF')), /ne correspond pas/);
+  assert.throws(() => controler('statuts.pdf', Buffer.from('PK\x03\x04 ceci est un zip')), /ne correspond pas/);
+  assert.throws(() => controler('outil.exe', Buffer.alloc(40)), /non pris en charge/);
 });

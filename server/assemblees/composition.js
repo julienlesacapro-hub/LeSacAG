@@ -56,7 +56,7 @@ function composerCr(ag) {
 
   n.push({ t: 'encadre', lignes: [
     ['Lieu', ag.lieu || '[lieu]'], ...(ag.distanciel && !/^(aucun|non|néant)$/i.test(ag.distanciel) ? [['Accès à distance', ag.distanciel]] : []),
-    ['Convocation', ag.convocation.date_envoi ? `adressée le ${dateSimple(ag.convocation.date_envoi)}` : '[date d\'envoi]'],
+    ['Convocation', ag.convocation.date_envoi ? `datée du ${dateSimple(ag.convocation.date_envoi)}` : '[date d\'envoi]'],
     ['Ouverture de la séance', ag.seance.debut ? dateHeureFr(ag.seance.debut) : '[heure d\'ouverture]'],
     ...(ag.seance.suspensions || []).filter((s) => s.fin).map((s) => ['Suspension', `de ${heureFr(s.debut)} à ${heureFr(s.fin)}`]),
     ['Clôture de la séance', ag.seance.fin ? dateHeureFr(ag.seance.fin) : '[heure de clôture]'],
@@ -74,7 +74,7 @@ function composerCr(ag) {
   if (representes.length) n.push({ t: 'table', titre: `Membres représentés (${representes.length})`, colonnes: ['Nom', 'Fonction', 'Mandataire'], largeurs: [34, 32, 34],
     lignes: representes.map((p) => [p.nom, p.fonction || '—', nomDe(p.mandataire_id) + (cx.liste.representes_ids.includes(p.membre_id) ? '' : ' (pouvoir non retenu)')]) });
   if (autres.length) n.push({ t: 'p', texte: `**Absents ou excusés :** ${autres.map((p) => `${p.nom}${p.presence === 'excuse' ? ' (excusé)' : ''}`).join(', ')}.` });
-  if (v.voix) n.push({ t: 'p', texte: `${ag.seance.constat ? 'À l\'ouverture de la séance : ' : ''}${pluriel(e.presents, 'membre votant présent', 'membres votants présents')} et ${pluriel(e.representes, 'membre représenté', 'membres représentés')}, soit ${pluriel(e.voix, 'voix', 'voix')} sur ${pluriel(e.inscrits, 'membre disposant du droit de vote', 'membres disposant du droit de vote')}. ${cx.constat.charAt(0).toUpperCase()}${cx.constat.slice(1)}.` });
+  if (v.voix) n.push({ t: 'p', texte: `${ag.seance.constat ? 'À l\'ouverture de la séance : ' : ''}${pluriel(e.presents, 'membre votant présent', 'membres votants présents')} et ${e.representes ? pluriel(e.representes, 'membre représenté', 'membres représentés') : 'aucun membre représenté'}, soit ${pluriel(e.voix, 'voix', 'voix')} sur ${pluriel(e.inscrits, 'membre disposant du droit de vote', 'membres disposant du droit de vote')}. ${cx.constat.charAt(0).toUpperCase()}${cx.constat.slice(1)}.` });
 
   n.push({ t: 'h1', texte: 'Ordre du jour' });
   n.push({ t: 'numeros', items: ag.points.map((p) => p.titre) });
@@ -104,7 +104,7 @@ function composerCr(ag) {
   n.push({ t: 'signatures', president: cx.president || '[président de séance]', secretaire: cx.secretaire || '[secrétaire de séance]' });
   if (annexes.length) {
     n.push({ t: 'h1', texte: 'Liste des annexes' });
-    n.push({ t: 'table', colonnes: ['N°', 'Intitulé', 'Référence', 'Fichier et empreinte SHA-256'], largeurs: [7, 34, 25, 34], petit: true,
+    n.push({ t: 'table', colonnes: ['N°', 'Intitulé', 'Référence', 'Fichier et empreinte SHA-256'], largeurs: [6, 32, 21, 41], petit: true,
       lignes: annexes.map((a) => [String(a.numero), a.titre, `${reference(ag, a.numero)} v${a.version}`, `${a.nom}\n${a.empreinte.slice(0, 32)}…`]) });
   }
   return { noeuds: n, entete: cx.entete, contexte: cx };

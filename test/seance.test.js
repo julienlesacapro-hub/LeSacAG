@@ -214,3 +214,12 @@ test('accès : rôles, requête forgée, essais répétés, mot de passe proviso
   for (const ch of ['/..%2f..%2fpackage.json', '/%2e%2e/server/app.js', '/js/../../package.json']) assert.notEqual((await v('GET', ch)).statut, 200, ch);
   assert.equal((await v('GET', '/vendor/pdfjs/pdf.min.mjs')).entetes.get('content-type'), 'text/javascript; charset=utf-8');
 });
+
+test('création à blanc : les points peuvent arriver en liste ou en texte', async () => {
+  const x = await demarrer(), c = x.admin, corps = { type: 'ago', date: '2027-03-01', heure: '18:00', lieu: 'Salle' };
+  try {
+    assert.equal((await c.ok('POST', '/api/assemblees', { ...corps, points: ['Rapport moral', 'Budget'] })).points.length, 2);
+    assert.equal((await c.ok('POST', '/api/assemblees', { ...corps, points: 'Rapport moral\n\nBudget' })).points.length, 2);
+    assert.equal((await c.ok('POST', '/api/assemblees', corps)).points.length, 0);
+  } finally { await x.fin(); }
+});

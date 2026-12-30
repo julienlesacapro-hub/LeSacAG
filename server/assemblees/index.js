@@ -133,7 +133,7 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
     a.points = db.prepare('SELECT * FROM ag_points WHERE assemblee_id = ? ORDER BY ordre, id').all(id);
     const blocs = db.prepare('SELECT b.* FROM ag_blocs b JOIN ag_points p ON p.id = b.point_id WHERE p.assemblee_id = ? ORDER BY b.ordre, b.id').all(id);
     for (const p of a.points) p.blocs = blocs.filter((b) => b.point_id === p.id).map((b) => ({ id: b.id, type: b.type, rev: b.rev, contenu: JSON.parse(b.contenu) }));
-    a.participants = db.prepare('SELECT * FROM ag_participants WHERE assemblee_id = ? ORDER BY nom').all(id);
+    a.participants = db.prepare('SELECT p.* FROM ag_participants p LEFT JOIN ag_membres m ON m.id = p.membre_id WHERE p.assemblee_id = ? ORDER BY coalesce(m.nom, p.nom) COLLATE NOCASE, m.prenom COLLATE NOCASE, p.membre_id').all(id);
     a.annexes = db.prepare('SELECT * FROM ag_annexes WHERE assemblee_id = ? AND retiree = 0 ORDER BY ordre, id').all(id).map((x, i) => {
       const versions = db.prepare('SELECT * FROM ag_annexe_versions WHERE annexe_id = ? ORDER BY version DESC').all(x.id), v = versions[0];
       return { ...x, numero: i + 1, version: v.version, version_id: v.id, nom: v.nom, ext: v.ext, taille: v.taille, empreinte: v.empreinte, rendu_ext: v.rendu_ext, rendu_origine: v.rendu_origine, rendu_empreinte: v.rendu_empreinte,
@@ -272,7 +272,7 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
       const regles = normaliserRegles({ ...(a.pouvoirs_max ? { pouvoirs_max: a.pouvoirs_max } : {}), ...(b.regles || {}), verifiees: false }, source?.regles || { majorite: i.type === 'ago' ? 'simple' : 'deux_tiers' });
       const convocation = normaliserConvocation({ informations: a.informations || source?.convocation.informations || '', signataire: a.signataire || source?.convocation.signataire || '', date_envoi: a.date_envoi || null });
       const id = insererAssemblee({ i, entete, regles, convocation });
-      const points = (Array.isArray(a.points) && a.points.length ? a.points : source ? source.points.map((p) => (p.detail ? `${p.titre} (${p.detail})` : p.titre)) : b.points || []).slice(0, 100);
+      const points = (Array.isArray(a.points) && a.points.length ? a.points : source ? source.points.map((p) => (p.detail ? `${p.titre} (${p.detail})` : p.titre)) : Array.isArray(b.points) ? b.points : String(b.points || '').split('\n').map((x) => x.trim()).filter(Boolean)).slice(0, 100);
       points.forEach((p, k) => ajouterPoint(id, k + 1, modelePoint(String(p), { type: i.type })));
       synchroniser(id);
       // Première utilisation : l'identité lue dans la convocation devient celle de l'association.

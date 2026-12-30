@@ -9,10 +9,11 @@ const ECHAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#
 export const echapper = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ECHAP[c]);
 export const brut = (s) => new Html(s);
 const rendre = (v) => (v instanceof Html ? v.s : Array.isArray(v) ? v.map(rendre).join('') : v === false || v === null || v === undefined || v === true ? '' : echapper(v));
-export const html = (s, ...v) => new Html(s.reduce((a, x, i) => a + x + (i < v.length ? rendre(v[i]) : ''), ''));
+// Un booléen n'affiche rien dans le texte, mais vaut « true » ou « false » dans un attribut aria.
+export const html = (s, ...v) => new Html(s.reduce((a, x, i) => a + x + (i < v.length ? (typeof v[i] === 'boolean' && /aria-[a-z]+="$/.test(x) ? String(v[i]) : rendre(v[i])) : ''), ''));
 
 const TRACES = {
-  assemblee: 'M4 20v-1a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v1M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8', membres: 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M22 19v-1a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8',
+  assemblee: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8.5 15l2.5 2.5 4.5-4.5', membres: 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M22 19v-1a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8',
   reglages: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 7m-2 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0M8 17m-2 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0', comptes: 'M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6zM9 12l2 2 4-4',
   plus: 'M12 5v14M5 12h14', ecran: 'M3 4h18v12H3zM8 20h8M12 16v4', plein: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', fermer: 'M6 6l12 12M18 6L6 18', gauche: 'M15 5l-7 7 7 7', droite: 'M9 5l7 7-7 7', haut: 'M6 15l6-6 6 6', bas: 'M6 9l6 6 6-6',
   corbeille: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5', crayon: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', ok: 'M5 12.5l4.5 4.5L19 7', alerte: 'M12 4l9 16H3zM12 10v4M12 17.2v.1', info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 11v5M12 8v.1',

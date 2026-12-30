@@ -44,17 +44,22 @@ const rattraper = () => setTimeout(() => { if (voulu) dessiner(); }, 60);
 addEventListener('pointerdown', () => { appui = true; }, true);
 for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => setTimeout(() => { appui = false; if (voulu) dessiner(); }, 40), true);
 addEventListener('focusout', rattraper);
+// Les menus « ⋯ » se referment après un choix, un appui ailleurs ou la touche Échap.
+const fermerMenus = (garder) => { for (const m of document.querySelectorAll('details.menu[open]')) if (m !== garder) m.open = false; };
+addEventListener('click', (e) => fermerMenus(e.target.closest?.('details.menu > summary')?.parentElement), true);
+addEventListener('keydown', (e) => { const m = e.key === 'Escape' && document.querySelector('details.menu[open]'); if (m) { fermerMenus(); m.querySelector('summary').focus(); } });
 espace.surDessin(() => dessiner());
 
 // ------------------------------------------------------------------ navigation
+let lieuAvant = null;
 async function naviguer() {
   if (!S.compte) return;
   const [nom = '', ...reste] = location.hash.replace(/^#\/?/, '').split('/'), page = PAGES[nom] || assemblees;
   if (E.brouillons.size) await espace.vider();
   if (page !== atelier) espace.fermer();
   document.querySelectorAll('dialog[open]').forEach((d) => d.dispatchEvent(new Event('cancel', { cancelable: true })));
-  const avant = vue; params = { reste };
-  try { await page.charger?.(params); vue = page; if (avant !== page || page !== atelier) scrollTo(0, 0); dessiner(true); } catch (e) { echec(e); if (page === atelier) location.hash = '#/'; }
+  const avant = vue, lieu = reste.join('/'); params = { reste };
+  try { await page.charger?.(params); vue = page; dessiner(true); if (avant !== page || lieu !== lieuAvant) scrollTo(0, 0); lieuAvant = lieu; } catch (e) { echec(e); if (page === atelier) location.hash = '#/'; }
   document.querySelectorAll('[data-lien]').forEach((a) => a.toggleAttribute('aria-current', a.dataset.lien === (nom === 'ag' ? '' : nom)));
   document.title = page === atelier && E.ag ? `${E.ag.entete.nom || 'Assemblée'} – LeSacAG` : 'LeSacAG';
 }

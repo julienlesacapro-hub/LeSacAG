@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
+const { pathToFileURL } = require('node:url');
 const { ErreurHttp, empreinte } = require('../lib/commun');
 
 const zip = (b) => b.readUInt32BE(0) === 0x504b0304, ole = (b) => b.readUInt32BE(0) === 0xd0cf11e0;
@@ -27,7 +28,7 @@ const FORMATS = {
   svg: { mime: 'image/svg+xml', genre: 'image', ok: (b) => /<svg[\s>]/.test(debut(b)) },
   mp4: { mime: 'video/mp4', genre: 'video', ok: (b) => b.toString('latin1', 4, 8) === 'ftyp' },
   webm: { mime: 'video/webm', genre: 'video', ok: (b) => b.readUInt32BE(0) === 0x1a45dfa3 },
-  html: { mime: 'text/html; charset=utf-8', genre: 'page', ok: (b) => /<(!doctype html|html|head|body)/.test(debut(b)) },
+  html: { mime: 'text/html; charset=utf-8', genre: 'page', ok: (b) => /<(!doctype html|html|head|body)[\s>]/.test(debut(b)) || /^<(title|meta|link|style|script|div|section|main|header|h1|p)[\s>]/.test(debut(b)) },
   txt: { mime: 'text/plain; charset=utf-8', genre: 'texte', ok: (b) => !b.subarray(0, 4096).includes(0) },
 };
 const ALIAS = { jpeg: 'jpg', htm: 'html', m4v: 'mp4' };
@@ -65,7 +66,8 @@ function creerStockage(dossier) {
 // Conversion des fichiers bureautiques en PDF par LibreOffice, s'il est installé sur la machine qui exécute l'application.
 const CANDIDATS = [process.env.LIBREOFFICE, '/usr/bin/soffice', '/usr/bin/libreoffice', '/usr/local/bin/soffice', '/opt/libreoffice/program/soffice', '/snap/bin/libreoffice',
   '/Applications/LibreOffice.app/Contents/MacOS/soffice', 'C:\\Program Files\\LibreOffice\\program\\soffice.exe', 'C:\\Program Files (x86)\\LibreOffice\\program\\soffice.exe'];
-const libreOffice = () => CANDIDATS.find((c) => c && fs.existsSync(c)) || null;
+// LIBREOFFICE=non désactive la conversion.
+const libreOffice = () => (process.env.LIBREOFFICE === 'non' ? null : CANDIDATS.find((c) => c && fs.existsSync(c)) || null);
 
 function enPdf(tampon, ext) {
   const outil = libreOffice();
@@ -74,7 +76,7 @@ function enPdf(tampon, ext) {
   const source = path.join(dossier, `source.${ext}`);
   fs.writeFileSync(source, tampon);
   return new Promise((ok) => {
-    execFile(outil, ['--headless', '--norestore', `-env:UserInstallation=file://${path.sep === '\\' ? '/' : ''}${path.join(dossier, 'profil').replace(/\\/g, '/')}`, '--convert-to', 'pdf', '--outdir', dossier, source],
+    execFile(outil, ['--headless', '--norestore', `-env:UserInstallation=${pathToFileURL(path.join(dossier, 'profil')).href}`, '--convert-to', 'pdf', '--outdir', dossier, source],
       { timeout: 120000, windowsHide: true }, () => {
         let pdf = null;
         try { pdf = fs.readFileSync(path.join(dossier, 'source.pdf')); } catch { /* conversion impossible : l'annexe reste consultable au téléchargement */ }

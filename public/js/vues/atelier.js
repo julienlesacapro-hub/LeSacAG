@@ -34,13 +34,14 @@ function pastille(k) {
   if (k === 'annexes' && a.annexes.length) return html`<i class="neutre">${a.annexes.length}</i>`;
   return '';
 }
-export function apres(z) { z.querySelector('.onglets [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); vue().apres?.(z); }
+export function apres(z) { z.querySelector('.onglets [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); vue().apres?.(z); horloge(); }
 export const actions = new Proxy({}, { get: (_, k) => vue().actions?.[k] });
 export const deposer = (f, e) => vue().deposer?.(f, e);
 export const touche = (e) => vue().touche?.(e);
 
-setInterval(() => {
+function horloge() {
   const h = document.getElementById('horloge-seance'); if (!h || !E.ag) return;
   const s = E.ag.seance; h.textContent = heureSec();
   const d = document.getElementById('duree-seance'); if (d && s.debut) d.textContent = duree((s.fin ? new Date(s.fin) : new Date()) - new Date(s.debut));
-}, 1000);
+}
+setInterval(horloge, 1000);
