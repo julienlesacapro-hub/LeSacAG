@@ -1,0 +1,11 @@
+donnees/
+node_modules/
+*.sqlite
+*.sqlite-*
+.DS_Store
+# Documents de l'association : jamais dans ce dépôt public
+*.lesacag
+Dossier_*.zip
+*.docx
+*.pptx
+*.pdf
