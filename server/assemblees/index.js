@@ -6,12 +6,13 @@
 const { ErreurHttp, maintenant, empreinte, jeton, stable, estDate, estHeure, estCourriel, texte, entier, nomFichier, dateSimple, dateLocale, dateHeureFr, instantLocal, heureFr } = require('../lib/commun');
 const { creerJournal } = require('../lib/journal');
 const { creerCoffre } = require('../lib/coffre');
-const { lignesDocx } = require('../lib/docx');
+const { lignesDocx, paragraphesDocx, modifierDocx } = require('../lib/docx');
 const { typeImage, lireImage } = require('../lib/image');
 const { lireZip, ecrireZip } = require('../lib/zip');
 const smtp = require('../lib/smtp');
 const { SCHEMA, migrer, transaction } = require('./schema');
 const { PARTIES, lirePartie, groupes } = require('./parties');
+const { amendements, documentsDe } = require('./amendements');
 const { analyserConvocation } = require('./convocation');
 const { modelePoint } = require('./modeles');
 const { FRACTIONS, MAJORITES, effectifs, depouiller, bureauSeance } = require('./votes');
@@ -129,6 +130,22 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
     a.regles = { ...REGLES, ...a.regles };
     return a;
   }
+  // Amendements d'une annexe Word : de la version en vigueur à l'ouverture jusqu'à la dernière déposée avant la levée.
+  const comparaisons = new Map();
+  function amendementsDe(a, x) {
+    const { debut, fin } = a.seance;
+    if (!debut || x.versions.length < 2) return [];
+    const initiale = x.versions.find((v) => v.depose_le <= debut) || x.versions.at(-1), finale = fin ? x.versions.find((v) => v.depose_le <= fin) || initiale : x.versions[0];
+    if (finale.version <= initiale.version || initiale.ext !== 'docx' || finale.ext !== 'docx') return [];
+    const cle = `${initiale.empreinte}:${finale.empreinte}`;
+    if (!comparaisons.has(cle)) {
+      let l = []; try { l = amendements(stock.lire(initiale.empreinte, 'docx'), stock.lire(finale.empreinte, 'docx')); } catch { /* fichier illisible : aucune comparaison */ }
+      if (comparaisons.size >= 200) comparaisons.delete(comparaisons.keys().next().value);
+      comparaisons.set(cle, l);
+    }
+    x.amende = { de: initiale.version, a: finale.version };
+    return comparaisons.get(cle);
+  }
   function charger(id) {
     const a = ligne(id);
     a.points = db.prepare('SELECT * FROM ag_points WHERE assemblee_id = ? ORDER BY ordre, id').all(id);
@@ -140,7 +157,13 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
       return { ...x, numero: i + 1, version: v.version, version_id: v.id, nom: v.nom, ext: v.ext, taille: v.taille, empreinte: v.empreinte, rendu_ext: v.rendu_ext, rendu_origine: v.rendu_origine, rendu_empreinte: v.rendu_empreinte,
         versions: versions.map((y) => ({ id: y.id, version: y.version, nom: y.nom, ext: y.ext, taille: y.taille, empreinte: y.empreinte, depose_le: y.depose_le, depose_par: y.depose_par })) };
     });
-    a.annexes.forEach((x) => { x.reference = reference(a, x.numero); x.genre = FORMATS[x.ext].genre; });
+    a.annexes.forEach((x) => { x.reference = reference(a, x.numero); x.genre = FORMATS[x.ext].genre; x.adoptee = null; x.amendements = amendementsDe(a, x); });
+    for (const p of a.points) for (const b of p.blocs) {
+      if (b.type !== 'resolution') continue;
+      b.documents = documentsDe(b.contenu, p.id, a.annexes);
+      // Un document adopté est verrouillé : la version votée reste celle que cite le compte rendu.
+      if (b.contenu.etat === 'votee' && b.contenu.resultat?.adopte) for (const x of a.annexes) if (b.documents.includes(x.id)) x.adoptee = { bloc_id: b.id, resolution: b.contenu.intitule, version: b.contenu.resultat.documents?.find((d) => d.annexe_id === x.id)?.version ?? x.version };
+    }
     a.signatures = Object.fromEntries(db.prepare('SELECT * FROM ag_signatures WHERE assemblee_id = ?').all(id).map((s) => [s.role, s]));
     a.documents = db.prepare('SELECT * FROM ag_documents WHERE assemblee_id = ? ORDER BY id DESC').all(id);
     return a;
@@ -354,6 +377,8 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
     if (c.sieges !== undefined) r.sieges = entier(+c.sieges, 1, 50);
     if (c.options !== undefined) r.options = (Array.isArray(c.options) ? c.options : []).slice(0, 40).map((o) => ({ id: texte(o.id, 20) || jeton(4), libelle: texte(o.libelle, 200), effets: normaliserEffets(o.effets) }));
     if (c.effets !== undefined) r.effets = normaliserEffets(c.effets);
+    // Documents soumis à ce vote. Sans choix explicite (null), ils sont déduits du texte de la résolution.
+    if (c.documents !== undefined) { if (Array.isArray(c.documents)) r.documents = [...new Set(c.documents.slice(0, 50).map((x) => entier(+x, 1, 1e12)))]; else delete r.documents; }
     return r;
   }
 
@@ -393,10 +418,10 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
     return touche(id, ctx);
   }
   function creerBloc(ctx, id, pid, b) {
-    const a = modifiable(id); lirePoint(id, pid);
+    const a = modifiable(id), point = lirePoint(id, pid);
     if (!['texte', 'resolution'].includes(b.type)) throw new ErreurHttp(400, 'Type inconnu');
     const max = db.prepare('SELECT coalesce(max(ordre), 0) n FROM ag_blocs WHERE point_id = ?').get(pid).n;
-    ajouterBloc(pid, max + 1, { type: b.type, contenu: b.type === 'resolution' ? { majorite: a.regles.majorite, ...(b.contenu || {}), etat: undefined, resultat: undefined } : b.contenu });
+    ajouterBloc(pid, max + 1, { type: b.type, contenu: b.type === 'resolution' ? { majorite: a.type === 'mixte' && point.partie !== 'extraordinaire' ? 'simple' : a.regles.majorite, ...(b.contenu || {}), etat: undefined, resultat: undefined } : b.contenu });
     return touche(id, ctx);
   }
   function modifierBloc(ctx, id, bid, b) {
@@ -406,9 +431,9 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
     let c;
     if (bloc.type === 'texte') { connus(b.contenu, ['texte']); if (b.contenu.texte === undefined) throw new ErreurHttp(400, 'Texte attendu'); c = { texte: texte(b.contenu.texte, 20000) }; }
     else {
-      connus(b.contenu, ['intitule', 'texte', 'mode', 'majorite', 'scrutin', 'sieges', 'options', 'effets']);
+      connus(b.contenu, ['intitule', 'texte', 'mode', 'majorite', 'scrutin', 'sieges', 'options', 'effets', 'documents']);
       c = normaliserResolution(b.contenu, bloc.contenu);
-      if (bloc.contenu.etat === 'votee' && ['mode', 'majorite', 'options', 'sieges', 'texte', 'intitule', 'scrutin'].some((k) => stable(c[k]) !== stable(bloc.contenu[k]))) throw new ErreurHttp(409, 'Résolution déjà votée : annulez le vote pour la modifier');
+      if (bloc.contenu.etat === 'votee' && ['mode', 'majorite', 'options', 'sieges', 'texte', 'intitule', 'scrutin', 'documents'].some((k) => stable(c[k]) !== stable(bloc.contenu[k]))) throw new ErreurHttp(409, 'Résolution déjà votée : annulez le vote pour la modifier');
     }
     db.prepare('UPDATE ag_blocs SET contenu = ?, rev = rev + 1, modifie_le = ? WHERE id = ?').run(JSON.stringify(c), maintenant(), bid);
     return touche(id, ctx);
@@ -528,7 +553,9 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
         if (!['en_seance', 'levee'].includes(a.statut)) throw new ErreurHttp(409, a.statut === 'suspendue' ? 'La séance est suspendue' : 'Ouvrez d\'abord la séance');
         const parts = db.prepare('SELECT * FROM ag_participants WHERE assemblee_id = ?').all(id), eff = effectifs(parts, a.regles);
         if (!eff.voix) throw new ErreurHttp(400, 'Aucune voix présente ou représentée : pointez les participants');
-        r.resultat = { ...depouiller(r, b, eff), voix_presentes: eff.voix, quorum: eff.quorum, ts: maintenant() };
+        const c = charger(id), soumis = documentsDe({ ...r, etat: 'a_voter' }, bloc.point_id, c.annexes);
+        r.resultat = { ...depouiller(r, b, eff), voix_presentes: eff.voix, quorum: eff.quorum, ts: maintenant(),
+          documents: c.annexes.filter((x) => soumis.includes(x.id)).map((x) => ({ annexe_id: x.id, titre: x.titre, version: x.version, empreinte: x.empreinte })) };
         r.etat = 'votee';
       } else if (b.action === 'ajourner' || b.action === 'retirer') { r.etat = b.action === 'ajourner' ? 'ajournee' : 'retiree'; r.resultat = null; }
       else if (b.action === 'annuler') { r.etat = 'a_voter'; r.resultat = null; }
@@ -543,13 +570,38 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
   // ------------------------------------------------------------------ annexes
   function lireAnnexe(id, aid) { const x = db.prepare('SELECT * FROM ag_annexes WHERE id = ? AND assemblee_id = ?').get(aid, id); if (!x) throw new ErreurHttp(404, 'Annexe introuvable'); return x; }
   const lireVersion = (vid) => { const v = db.prepare('SELECT v.*, a.assemblee_id FROM ag_annexe_versions v JOIN ag_annexes a ON a.id = v.annexe_id WHERE v.id = ?').get(vid); if (!v) throw new ErreurHttp(404, 'Fichier introuvable'); return v; };
-  async function deposerAnnexe(ctx, id, tampon, q, aid = null) {
+  function verrou(id, aid) {
+    const x = charger(id).annexes.find((y) => y.id === aid);
+    if (x?.adoptee) throw new ErreurHttp(409, `Cette annexe a été adoptée (« ${x.adoptee.resolution} ») : corrigez d'abord ce vote pour la modifier`);
+  }
+  // Texte d'une annexe Word, paragraphe par paragraphe.
+  function lireTexte(id, aid) {
+    lireAnnexe(id, aid); const x = charger(id).annexes.find((y) => y.id === aid);
+    if (!x) throw new ErreurHttp(404, 'Annexe introuvable');
+    if (x.ext !== 'docx') throw new ErreurHttp(400, 'Seul un document Word (.docx) se modifie ici');
+    return { version: x.version, version_id: x.version_id, adoptee: x.adoptee, paragraphes: paragraphesDocx(stock.lire(x.empreinte, x.ext)) };
+  }
+  async function modifierTexte(ctx, id, aid, b) {
+    connus(b, ['version_id', 'modifs']); modifiable(id); lireAnnexe(id, aid);
+    const v = db.prepare('SELECT * FROM ag_annexe_versions WHERE annexe_id = ? ORDER BY version DESC LIMIT 1').get(aid);
+    if (v.ext !== 'docx') throw new ErreurHttp(400, 'Seul un document Word (.docx) se modifie ici');
+    if (+b.version_id !== v.id) throw new ErreurHttp(409, 'Ce document vient d\'être modifié sur un autre appareil', { version_id: v.id });
+    if (!Array.isArray(b.modifs) || !b.modifs.length || b.modifs.length > 500) throw new ErreurHttp(400, 'Aucune modification');
+    const tampon = modifierDocx(stock.lire(v.empreinte, v.ext), b.modifs);
+    if (!tampon) throw new ErreurHttp(400, 'Le texte est identique');
+    return deposerAnnexe(ctx, id, tampon, { nom: v.nom }, aid, v.id);
+  }
+  // base : version à partir de laquelle le fichier a été modifié ici. La conversion en PDF prend quelques secondes :
+  // verrou et version de départ sont donc revérifiés au moment d'enregistrer.
+  async function deposerAnnexe(ctx, id, tampon, q, aid = null, base = null) {
     modifiable(id);
     const nom = texte(q.nom, 200), ext = controler(nom, tampon);
-    if (aid) lireAnnexe(id, aid);
+    if (aid) { lireAnnexe(id, aid); verrou(id, aid); }
     const pid = q.point ? lirePoint(id, entier(+q.point, 1, 1e12)).id : null;
-    const pdf = FORMATS[ext].bureau ? await enPdf(tampon, ext) : null;
+    const pdf = FORMATS[ext].bureau ? await enPdf(tampon, ext) : null, projete = aid ? amendementProjete(id) : null;
     transaction(db, () => {
+      if (aid) { modifiable(id); lireAnnexe(id, aid); verrou(id, aid); }
+      if (base && db.prepare('SELECT id FROM ag_annexe_versions WHERE annexe_id = ? ORDER BY version DESC LIMIT 1').get(aid).id !== base) throw new ErreurHttp(409, 'Ce document vient d\'être modifié sur un autre appareil');
       const h = stock.deposer(tampon, ext), rendu = pdf ? { h: stock.deposer(pdf, 'pdf'), ext: 'pdf', o: 'libreoffice' } : { h: null, ext: null, o: null };
       if (!aid) {
         const max = db.prepare('SELECT coalesce(max(ordre), 0) n FROM ag_annexes WHERE assemblee_id = ?').get(id).n;
@@ -557,9 +609,17 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
       }
       const v = db.prepare('SELECT coalesce(max(version), 0) n FROM ag_annexe_versions WHERE annexe_id = ?').get(aid).n + 1;
       db.prepare('INSERT INTO ag_annexe_versions (annexe_id,version,nom,ext,taille,empreinte,rendu_ext,rendu_empreinte,rendu_origine,depose_le,depose_par) VALUES (?,?,?,?,?,?,?,?,?,?,?)').run(aid, v, nom, ext, tampon.length, h, rendu.ext, rendu.h, rendu.o, maintenant(), ctx.auteur);
-      journal.inscrire(ctx.auteur, id, v === 1 ? 'annexe.deposee' : 'annexe.nouvelle_version', { annexe: aid, version: v, fichier: nom, empreinte: h });
+      journal.inscrire(ctx.auteur, id, v === 1 ? 'annexe.deposee' : base ? 'annexe.texte_modifie' : 'annexe.nouvelle_version', { annexe: aid, version: v, fichier: nom, empreinte: h });
     });
+    suivreAmendement(id, aid, projete);
     return { annexe_id: aid, ...touche(id, ctx) };
+  }
+  // Un amendement projeté le reste quand un autre, placé avant lui, change son rang.
+  const amendementProjete = (id) => { const { projection: p } = ligne(id); return p.mode === 'amendement' ? charger(id).annexes.find((x) => x.id === p.annexe_id)?.amendements[p.page - 1] || null : null; };
+  function suivreAmendement(id, aid, avant) {
+    const p = ligne(id).projection; if (!avant || p.annexe_id !== aid) return;
+    const l = charger(id).annexes.find((x) => x.id === aid)?.amendements || [], k = [l.findIndex((x) => x.avant === avant.avant && x.apres === avant.apres), l.findIndex((x) => x.avant !== null && x.avant === avant.avant)].find((x) => x >= 0);
+    ecrireJson(id, 'projection', k === undefined ? { ...p, mode: 'annexe', page: 1, defil: 0 } : { ...p, page: k + 1 });
   }
   // Version d'affichage : PDF d'un document bureautique, ou PNG d'une image vectorielle (pour le logo du PDF).
   function deposerRendu(ctx, id, aid, tampon) {
@@ -578,7 +638,7 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
     return touche(id, ctx);
   }
   function retirerAnnexe(ctx, id, aid) {
-    modifiable(id); const x = lireAnnexe(id, aid);
+    modifiable(id); const x = lireAnnexe(id, aid); verrou(id, aid);
     db.prepare('UPDATE ag_annexes SET retiree = 1 WHERE id = ?').run(aid);
     journal.inscrire(ctx.auteur, id, 'annexe.retiree', { annexe: aid, titre: x.titre });
     return touche(id, ctx);
@@ -595,7 +655,7 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
   // ------------------------------------------------------------------ projection
   function projeter(ctx, id, b) {
     const a = ligne(id), p = { ...a.projection };
-    if (b.mode !== undefined) { if (!['accueil', 'point', 'annexe', 'vote', 'cr', 'noir'].includes(b.mode)) throw new ErreurHttp(400, 'Affichage inconnu'); p.mode = b.mode; }
+    if (b.mode !== undefined) { if (!['accueil', 'point', 'annexe', 'amendement', 'vote', 'cr', 'noir'].includes(b.mode)) throw new ErreurHttp(400, 'Affichage inconnu'); p.mode = b.mode; }
     if (b.point_id !== undefined) p.point_id = b.point_id ? lirePoint(id, +b.point_id).id : null;
     if (b.bloc_id !== undefined) p.bloc_id = b.bloc_id ? lireBloc(id, +b.bloc_id).id : null;
     if (b.annexe_id !== undefined) { const n = b.annexe_id ? lireAnnexe(id, +b.annexe_id).id : null; if (n !== p.annexe_id) Object.assign(p, { page: 1, defil: 0, lecture: false }); p.annexe_id = n; }
@@ -621,6 +681,7 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
       point: pt ? { numero: i + 1, titre: pt.titre, detail: pt.detail, annexes: a.annexes.filter((x) => x.point_id === pt.id).map((x) => ({ numero: x.numero, titre: x.titre })),
         resolutions: pt.blocs.filter((b) => b.type === 'resolution').map((b) => ({ intitule: b.contenu.intitule, etat: b.contenu.etat, adopte: !!b.contenu.resultat?.adopte })) } : null,
       annexe: p.mode === 'annexe' && an ? { numero: an.numero, titre: an.titre, reference: an.reference, version_id: an.version_id, ext: an.rendu_ext && !(an.genre === 'image') ? an.rendu_ext : an.ext, genre: an.rendu_ext === 'pdf' ? 'pdf' : an.genre } : null,
+      amendement: p.mode === 'amendement' && an?.amendements[p.page - 1] ? { numero: an.numero, titre: an.titre, rang: p.page, nombre: an.amendements.length, ...an.amendements[p.page - 1], i: undefined } : null,
       resolution: p.mode === 'vote' ? resolutionProjetee(a, cr, p.bloc_id) : null,
       cr: p.mode === 'cr' ? cr.noeuds.filter((n) => !p.point_id || n.point === p.point_id) : undefined,
     };
@@ -785,7 +846,7 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
     const m = {
       format: 'lesacag-dossier', version: 1, exporte_le: maintenant(),
       assemblee: { type: a.type, titre: a.titre, date: a.date, heure: a.heure, lieu: a.lieu, distanciel: a.distanciel, regles: a.regles, convocation: { ...a.convocation, signature: undefined }, entete: { nom: a.entete.nom, titre: a.entete.titre, adresse: a.entete.adresse, ville: a.entete.ville, logo: as ? ajouter(`logo.${as.ext}`, stock.lire(as.empreinte, as.ext)) : null } },
-      points: a.points.map((p) => ({ titre: p.titre, detail: p.detail, notes: p.notes, partie: p.partie || undefined, blocs: p.blocs.map((b) => (b.type === 'texte' ? { type: 'texte', contenu: b.contenu } : { type: 'resolution', contenu: { ...b.contenu, etat: 'a_voter', resultat: null, effets: effets(b.contenu.effets), options: b.contenu.options.map((o) => ({ ...o, effets: effets(o.effets) })) } })) })),
+      points: a.points.map((p) => ({ titre: p.titre, detail: p.detail, notes: p.notes, partie: p.partie || undefined, blocs: p.blocs.map((b) => (b.type === 'texte' ? { type: 'texte', contenu: b.contenu } : { type: 'resolution', contenu: { ...b.contenu, etat: 'a_voter', resultat: null, documents: b.contenu.documents?.map((x) => a.annexes.findIndex((y) => y.id === x)).filter((x) => x >= 0), effets: effets(b.contenu.effets), options: b.contenu.options.map((o) => ({ ...o, effets: effets(o.effets) })) } })) })),
       // Les adresses de courriel ne sortent pas de l'application.
       membres: a.participants.map((p) => { const x = lireMembre(p.membre_id); return { civilite: x.civilite, nom: x.nom, prenom: x.prenom, fonction: x.fonction, categorie: x.categorie, a_jour: !!x.a_jour }; }),
       annexes: a.annexes.map((x) => { const v = lireVersion(x.version_id); return { titre: x.titre, point: numeroPoint.get(x.point_id) ?? null, joindre: !!x.joindre, au_cr: !!x.au_cr, nom: v.nom, empreinte: v.empreinte,
@@ -822,7 +883,7 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
         return aid;
       });
       const effets = (l) => (l || []).map((f) => (f.type === 'logo' ? { ...f, annexe_id: annexes[f.annexe] ?? null } : f.type === 'bureau' ? { ...f, membre_id: membres[f.membre] ?? null } : f));
-      (m.points || []).slice(0, 200).forEach((p, i) => (p.blocs || []).forEach((b, k) => ajouterBloc(points[i], k + 1, b.type === 'texte' ? b : { type: 'resolution', contenu: { ...b.contenu, effets: effets(b.contenu.effets), options: (b.contenu.options || []).map((o) => ({ ...o, effets: effets(o.effets) })) } })));
+      (m.points || []).slice(0, 200).forEach((p, i) => (p.blocs || []).forEach((b, k) => ajouterBloc(points[i], k + 1, b.type === 'texte' ? b : { type: 'resolution', contenu: { ...b.contenu, documents: Array.isArray(b.contenu.documents) ? b.contenu.documents.map((x) => annexes[x]).filter(Boolean) : undefined, effets: effets(b.contenu.effets), options: (b.contenu.options || []).map((o) => ({ ...o, effets: effets(o.effets) })) } })));
       if (!assoc.nom) ecrireReglage('association', { ...assoc, ...entete, logo: logo || assoc.logo });
       journal.inscrire(ctx.auteur, id, 'dossier.importe', { points: points.length, annexes: annexes.length, membres: membres.length });
       return vue(id);
@@ -875,6 +936,8 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
     ['POST', `${A}/:id/annexes`, (c, b, p, q) => deposerAnnexe(c, n(p.id), b, q), { brut: 200 * MO }],
     ['PUT', `${A}/:id/annexes/ordre`, (c, b, p) => ordonner(c, n(p.id), 'annexes', b.ids)],
     ['POST', `${A}/:id/annexes/:aid/version`, (c, b, p, q) => deposerAnnexe(c, n(p.id), b, q, n(p.aid)), { brut: 200 * MO }],
+    ['GET', `${A}/:id/annexes/:aid/texte`, (c, b, p) => lireTexte(n(p.id), n(p.aid))],
+    ['POST', `${A}/:id/annexes/:aid/texte`, (c, b, p) => modifierTexte(c, n(p.id), n(p.aid), b)],
     ['POST', `${A}/:id/annexes/:aid/affichage`, (c, b, p) => deposerRendu(c, n(p.id), n(p.aid), b), { brut: 200 * MO }],
     ['PATCH', `${A}/:id/annexes/:aid`, (c, b, p) => modifierAnnexe(c, n(p.id), n(p.aid), b)],
     ['DELETE', `${A}/:id/annexes/:aid`, (c, b, p) => retirerAnnexe(c, n(p.id), n(p.aid))],

@@ -19,7 +19,7 @@ export async function charger({ reste }) {
   E.onglet = ONGLETS.some(([k]) => k === reste[1]) ? reste[1] : defaut;
   await vue().charger?.();
 }
-const PROJETE = { accueil: 'Accueil', point: 'Point', annexe: 'Annexe', vote: 'Résolution', cr: 'Compte rendu', noir: 'Écran noir' };
+const PROJETE = { accueil: 'Accueil', point: 'Point', annexe: 'Annexe', amendement: 'Amendement', vote: 'Résolution', cr: 'Compte rendu', noir: 'Écran noir' };
 export function rendre() {
   const a = E.ag, p = a.projection, pi = a.points.findIndex((x) => x.id === p.point_id) + 1;
   return html`<header class="tete ag"><div><p class="fil"><a href="#/">Assemblées</a></p><h1>${a.titre || NOMS[a.type]}</h1><p>${a.date ? dateFr(a.date) : 'Date à fixer'}${a.lieu ? ` · ${a.lieu}` : ''}</p></div>

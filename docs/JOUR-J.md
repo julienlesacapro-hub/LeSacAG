@@ -36,6 +36,13 @@ Vous choisissez ce que voit la salle : ordre du jour, point en cours, texte du p
 - [ ] Copie du dossier `donnees` sur une clé USB chiffrée.
 - [ ] Compte rendu imprimé, au cas où.
 
+## Amender un document
+
+1. Dans le point, touchez le crayon à côté du document, corrigez, puis **Enregistrer la version**.
+2. **Projeter** l'amendement ; l'assistance voit l'ancien et le nouveau texte.
+3. **Mettre aux voix** si l'amendement se vote à part. S'il est rejeté, **Rétablir le texte initial**.
+4. Faites voter le document entier en dernier : adopté, il est verrouillé.
+
 ## En cas d'incident
 
 | Situation | Que faire |

@@ -1,7 +1,7 @@
 // LeSacAG — Copyright © 2026 LESACA Julien. Tous droits réservés. Voir le fichier LICENSE.
 // Écran de projection : affiche ce que la personne qui pilote la séance a choisi, rien d'autre.
 import { html, riche, heure, dateFr, pluriel } from './noyau.js';
-import { noeud } from './rendu.js';
+import { noeud, amendement } from './rendu.js';
 import { Visionneuse } from './visionneuse.js';
 
 const cle = location.hash.slice(1), scene = document.getElementById('scene'), plein = document.getElementById('plein'), lien = document.getElementById('etat-lien');
@@ -18,6 +18,7 @@ const VUES = {
     ${e.point.resolutions.length ? html`<ul class="resolutions">${e.point.resolutions.map((r) => html`<li class="${r.etat} ${r.adopte ? 'oui' : 'non'}"><span>${r.intitule}</span><b>${{ votee: r.adopte ? 'Adoptée' : 'Rejetée', ajournee: 'Ajournée', retiree: 'Retirée', a_voter: 'À voter' }[r.etat]}</b></li>`)}</ul>` : ''}
     ${e.point.annexes.length ? html`<p class="docs">Documents : ${e.point.annexes.map((a) => `annexe ${a.numero} – ${a.titre}`).join(' ; ')}</p>` : ''}</section>` : VUES.accueil(e)),
   vote: (e) => { const r = e.resolution; if (!r) return VUES.accueil({ ...e, ordre_du_jour: [] }); return html`<section class="vote"><p class="rang">Résolution n° ${r.numero}</p><h1>${r.intitule}</h1><div class="texte">${String(r.texte || '').split('\n').map((x) => html`<p>${riche(x)}</p>`)}</div>${r.resultat ? resultat(r) : html`<p class="consigne">${r.mode === 'choix' ? html`${r.options.map((o) => html`<span class="option">${o.libelle}</span>`)}` : ''}<em>Vote ${r.scrutin === 'secret' ? 'à bulletin secret' : 'à main levée'} – ${r.majorite}</em></p>`}</section>`; },
+  amendement: (e) => { const a = e.amendement; if (!a) return VUES.accueil({ ...e, ordre_du_jour: [] }); return html`<section class="projet-amendement"><p class="rang">Annexe ${a.numero} – ${a.titre}${a.nombre > 1 ? ` · modification ${a.rang} sur ${a.nombre}` : ''}</p>${amendement(a)}</section>`; },
   cr: (e) => html`<section class="cr"><article class="doc">${e.cr.map(noeud)}</article></section>`,
   noir: () => html`<section class="noir"></section>`,
 };

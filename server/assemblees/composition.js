@@ -89,14 +89,19 @@ function composerCr(ag) {
     if (titres.has(i)) n.push({ t: 'h1', texte: titres.get(i), point: p.id });
     n.push({ t: 'h2', texte: `${i + 1}. ${p.titre}`, point: p.id });
     if (p.statut === 'reporte') n.push({ t: 'p', texte: 'Ce point est reporté à une séance ultérieure.', italique: true, point: p.id });
+    // Amendements : juste avant le vote qui engage le document, sinon à la fin du point.
+    const amendees = annexes.filter((a) => a.amendements?.length && a.point_id === p.id), ecrits = new Set();
+    const amender = (a) => { if (!ecrits.has(a.id)) n.push({ t: 'amendements', point: p.id, titre: `Annexe ${a.numero} – ${a.titre} : ${pluriel(a.amendements.length, 'modification apportée', 'modifications apportées')} en séance`, versions: `De la version ${a.amende.de} à la version ${a.amende.a}. Les mots modifiés sont en gras.`, lignes: a.amendements }); ecrits.add(a.id); };
     for (const b of p.blocs) {
+      if (b.type === 'resolution') amendees.filter((a) => b.documents?.includes(a.id)).forEach(amender);
       if (b.type === 'texte') { n.push(...paragraphes(remplacer(b.contenu.texte, v), { point: p.id, bloc: b.id })); continue; }
       const r = b.contenu;
       if (r.etat === 'a_voter' && p.statut === 'reporte') continue;
       numero++;
       n.push({ t: 'resolution', numero, intitule: r.intitule, texte: remplacer(r.texte, v), etat: r.etat, adopte: !!r.resultat?.adopte,
-        resultat: phraseResultat(r) || '[Résultat du vote]', heure: r.resultat?.ts ? heureFr(r.resultat.ts) : null, voix: r.resultat?.voix_presentes ?? null, point: p.id, bloc: b.id });
+        resultat: (phraseResultat(r) || '[Résultat du vote]') + versionsVotees(r, ag), heure: r.resultat?.ts ? heureFr(r.resultat.ts) : null, voix: r.resultat?.voix_presentes ?? null, point: p.id, bloc: b.id });
     }
+    amendees.forEach(amender);
     const liees = annexes.filter((a) => a.point_id === p.id);
     if (liees.length) n.push({ t: 'p', petit: true, texte: `**Documents présentés :** ${liees.map((a) => `Annexe ${a.numero} – ${a.titre}`).join(' ; ')}.`, point: p.id });
   });
@@ -116,6 +121,14 @@ function composerCr(ag) {
 
 // Ordre du jour numéroté ; une assemblée mixte y distingue ses parties, la numérotation continue de l'une à l'autre.
 const ordreDuJour = (ag, libelle, gras = false) => groupes(ag).flatMap((g) => [...(g.titre ? [{ t: 'p', texte: `**${g.titre}**`, reserve: 60 }] : []), { t: 'numeros', gras, debut: g.debut, items: g.points.map(libelle) }]);
+
+// « Document mis aux voix : annexe 4, version 2 » : la version qu'engage le vote, même si le fichier change ensuite.
+function versionsVotees(r, ag) {
+  const l = r.resultat?.documents || [];
+  if (!l.length) return '';
+  const nom = (d) => { const a = ag.annexes.find((x) => x.id === d.annexe_id); return `${a ? `annexe ${a.numero}` : `« ${d.titre} »`}, version ${d.version}`; };
+  return ` ${l.length > 1 ? 'Documents mis' : 'Document mis'} aux voix : ${l.map(nom).join(' ; ')}.`;
+}
 
 // Mentions restant à compléter dans le document composé.
 function aCompleter(noeuds) {

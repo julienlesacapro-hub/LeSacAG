@@ -25,6 +25,13 @@ function effetTexte(e) {
 }
 const effetVide = (e) => (e.type === 'bureau' && !e.membre_id) || (e.type === 'siege' && !e.adresse) || (e.type === 'logo' && !e.annexe_id) || (e.type === 'denomination' && !e.nom && !e.titre);
 
+// Documents que ce vote engage : adoptés, ils sont verrouillés dans la version votée.
+const soumis = (b, p) => E.ag.annexes.filter((x) => x.point_id === p.id || b.documents?.includes(x.id));
+function phraseDocuments(b) {
+  const v = b.contenu.resultat?.documents, l = v ? v.map((d) => ({ n: E.ag.annexes.find((x) => x.id === d.annexe_id)?.numero, t: d.titre, version: d.version })) : E.ag.annexes.filter((x) => b.documents?.includes(x.id)).map((x) => ({ n: x.numero, t: x.titre, version: x.version }));
+  return l.length ? html`<p class="soumis">${icone('document', 16)}${v ? 'Mis aux voix' : 'Soumis au vote'} : ${l.map((x) => `${x.n ? `annexe ${x.n}` : x.t}, version ${x.version}`).join(' ; ')}</p>` : '';
+}
+
 function resolution(b, i, p, vote) {
   const c = b.contenu, ouvert = c.etat === 'a_voter' && !fige(), bureau = c.mode === 'vote' && c.effets.find((e) => e.type === 'bureau');
   return html`<section class="resolution ${c.etat} ${c.resultat?.adopte ? 'oui' : 'non'}" id="bloc-${b.id}"><header><span class="etat ${c.etat}">${c.etat === 'votee' ? (c.resultat.adopte ? 'Adoptée' : c.resultat.egalite ? 'Égalité' : 'Rejetée') : ETATS[c.etat]}</span>${outils(b, i, p)}</header>
@@ -32,7 +39,9 @@ function resolution(b, i, p, vote) {
     ${bureau && ouvert ? html`<label class="champ ligne"><span>Personne proposée</span><select data-ch="choisir-bureau" data-id="${b.id}"><option value="">Choisir parmi les participants…</option>${E.ag.participants.map((x) => html`<option value="${x.membre_id}" ${x.membre_id === bureau.membre_id ? brut('selected') : ''}>${x.nom}</option>`)}</select></label>` : ''}
     ${ouvert ? html`<details class="reglages-vote" data-cle="rv${b.id}"><summary>${[c.mode === 'choix' ? `Choix entre ${pluriel(c.options.length, 'option')}` : 'Pour / contre', c.majorite === 'relative' ? 'majorité relative' : MAJORITES.find(([k]) => k === c.majorite)[1].toLowerCase(), c.scrutin === 'secret' ? 'bulletin secret' : 'main levée'].join(' · ')}</summary><div class="grille">
       <label class="champ"><span>Forme du vote</span>${liste(`bloc:${b.id}:mode`, c.mode, [['vote', 'Pour / contre / abstention'], ['choix', 'Choix entre options ou candidats']])}</label><label class="champ"><span>Majorité</span>${liste(`bloc:${b.id}:majorite`, c.majorite, c.mode === 'choix' ? [...MAJORITES, ['relative', 'Majorité relative']] : MAJORITES)}</label><label class="champ"><span>Scrutin</span>${liste(`bloc:${b.id}:scrutin`, c.scrutin, [['main_levee', 'À main levée'], ['secret', 'À bulletin secret']])}</label>${c.mode === 'choix' ? html`<label class="champ petit"><span>Sièges</span>${saisie(`bloc:${b.id}:sieges`, c.sieges, { type: 'number', min: 1, inputmode: 'numeric' })}</label>` : ''}</div>
-      ${c.mode === 'choix' ? html`<ul class="options">${c.options.map((o) => html`<li><input value="${o.libelle}" data-ch="libelle-option" data-id="${b.id}" data-o="${o.id}" aria-label="Libellé de l'option"><button class="btn fin" data-a="effets" data-id="${b.id}" data-o="${o.id}">${o.effets?.length ? 'Effet ✓' : 'Effet'}</button><button class="btn-ic" data-a="retirer-option" data-id="${b.id}" data-o="${o.id}" aria-label="Retirer l'option">${icone('fermer', 16)}</button></li>`)}</ul><button class="btn fin" data-a="ajouter-option" data-id="${b.id}">${icone('plus')}Option</button>` : ''}</details>` : ''}
+      ${c.mode === 'choix' ? html`<ul class="options">${c.options.map((o) => html`<li><input value="${o.libelle}" data-ch="libelle-option" data-id="${b.id}" data-o="${o.id}" aria-label="Libellé de l'option"><button class="btn fin" data-a="effets" data-id="${b.id}" data-o="${o.id}">${o.effets?.length ? 'Effet ✓' : 'Effet'}</button><button class="btn-ic" data-a="retirer-option" data-id="${b.id}" data-o="${o.id}" aria-label="Retirer l'option">${icone('fermer', 16)}</button></li>`)}</ul><button class="btn fin" data-a="ajouter-option" data-id="${b.id}">${icone('plus')}Option</button>` : ''}
+      ${soumis(b, p).length ? html`<fieldset class="documents-vote"><legend>Documents soumis à ce vote</legend>${soumis(b, p).map((x) => html`<label class="case"><input type="checkbox" data-ch="document-vote" data-id="${b.id}" data-x="${x.id}" ${b.documents.includes(x.id) ? brut('checked') : ''}><span>Annexe ${x.numero} – ${x.titre}</span></label>`)}<small>Si la résolution est adoptée, ces documents sont verrouillés dans la version votée.</small></fieldset>` : ''}</details>` : ''}
+    ${phraseDocuments(b)}
     ${c.mode === 'vote' ? html`<div class="effets">${c.effets.filter((e) => !(e.type === 'bureau' && ouvert)).map((e) => html`<span class="${effetVide(e) ? 'attention' : ''}">Si adoptée – ${effetTexte(e)}</span>`)}${ouvert && !bureau ? html`<button class="lien" data-a="effets" data-id="${b.id}">${c.effets.length ? 'Modifier les effets' : 'Ajouter un effet sur l\'en-tête'}</button>` : ''}</div>` : ''}
     ${vote ? panneauVote(b) : ''}</section>`;
 }
@@ -72,6 +81,7 @@ export const actions = {
   'ajouter-option': async (b) => { const c = bloc(b.dataset.id).contenu; await modifierBloc(+b.dataset.id, { options: [...c.options, { libelle: '', effets: [] }] }); [...document.querySelectorAll(`[data-ch=libelle-option][data-id="${b.dataset.id}"]`)].at(-1)?.focus(); },
   'retirer-option': (b) => modifierBloc(+b.dataset.id, { options: bloc(b.dataset.id).contenu.options.filter((o) => o.id !== b.dataset.o) }),
   'libelle-option': (t) => modifierBloc(+t.dataset.id, { options: bloc(t.dataset.id).contenu.options.map((o) => (o.id === t.dataset.o ? { ...o, libelle: t.value } : o)) }),
+  'document-vote': (t) => { const x = +t.dataset.x, l = bloc(t.dataset.id).documents.filter((y) => y !== x); return modifierBloc(+t.dataset.id, { documents: t.checked ? [...l, x] : l }); },
   effets: (b) => fenetreEffet(+b.dataset.id, b.dataset.o),
   compter: (t) => poser(+t.dataset.id, t.dataset.k, t.value),
   plus: (b) => { const s = E.votes.get(+b.dataset.id) || {}; poser(+b.dataset.id, b.dataset.k, (+s[b.dataset.k] || 0) + 1); },

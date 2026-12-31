@@ -27,6 +27,13 @@ function mots(s, base = 'n') {
   return out;
 }
 
+// Texte cité tel quel (annexe amendée) : ni gras ni crochets interprétés ; les morceaux modifiés sont en gras.
+function bruts(morceaux) {
+  const out = []; let espace = true;
+  for (const { t, m } of morceaux) for (const x of t.replace(/[\u2007\u202f]/g, '\u00a0').replace(/\u2011/g, '-').split(/([ \n\t]+)/)) { if (!x) continue; if (/^[ \n\t]/.test(x)) { espace = true; continue; } out.push({ t: x, police: m ? 'g' : 'n', colle: !espace }); espace = false; }
+  return out;
+}
+
 class Mise {
   constructor(doc, { entete, logo, nature, reference, projet }) {
     Object.assign(this, { doc, entete, nature, reference, projet });
@@ -70,7 +77,7 @@ class Mise {
     const { doc } = this, out = [], esp = doc.largeur(' ', 'n', corps);
     let l = { mots: [], l: 0 };
     const finir = () => { if (l.mots.length) out.push(l); l = { mots: [], l: 0 }; };
-    const tous = mots(s, base);
+    const tous = typeof s === 'string' ? mots(s, base) : s;
     for (let i = 0; i < tous.length; i++) {
       const m = tous[i];
       let w = doc.largeur(m.t, m.police, corps);
@@ -177,6 +184,17 @@ class Mise {
         break;
       }
       case 'table': this.tableau(n); break;
+      case 'amendements': {
+        this.place(76); this.y += 2; this.para(n.titre, { base: 'g', aligne: 'g', encre: C.titre, apres: 1 }); this.para(n.versions, { corps: 8.8, encre: C.doux, aligne: 'g' });
+        const o = { x: M.g + 14, largeur: L - 14, aligne: 'g', corps: 9.5 };
+        for (const a of n.lignes) {
+          this.place(46); this.para(a.repere, { ...o, base: 'g', apres: 2 });
+          if (a.avant !== null) this.para([...mots(a.apres === null ? 'Supprimé :' : 'Texte initial :', 'i'), ...bruts(a.morceaux?.avant || [{ t: a.avant }])], { ...o, encre: C.doux, apres: 2 });
+          if (a.apres !== null) this.para([...mots(a.avant === null ? 'Ajouté :' : 'Texte amendé :', 'i'), ...bruts(a.morceaux?.apres || [{ t: a.apres }])], { ...o, apres: 7 }); else this.y += 5;
+        }
+        this.y += 4;
+        break;
+      }
       case 'resolution': {
         const encre = n.etat === 'votee' ? (n.adopte ? C.bon : C.non) : C.attente, o = { x: M.g + 14, largeur: L - 28, fond: C.fond, barre: encre };
         this.place(78); this.y += 2;

@@ -3,6 +3,7 @@
 import { api, html, icone, confirmer, fenetre, heure, hhmm, toast, brut, pluriel } from '../noyau.js';
 import { E, agir, chemin, appliquer, vider, fige, zone, projeter, mixte, PARTIES, debutDePartie } from '../espace.js';
 import { editeurPoint, actions as blocs } from './blocs.js';
+import { modifiable, amendementsDuPoint, actions as texte } from './texte-annexe.js';
 import { ouvrirAnnexe } from './annexes.js';
 import { jauge } from './participants.js';
 
@@ -16,7 +17,7 @@ function bandeau() {
   return html`<section class="bandeau-seance ${a.statut}"><div class="horloge"><b id="horloge-seance"></b><span>Ouverte à ${heure(s.debut)}${fige() ? '' : html` <button class="lien" data-a="corriger-heure" data-c="debut">corriger</button>`}${s.fin ? html`, levée à ${heure(s.fin)}${fige() ? '' : html` <button class="lien" data-a="corriger-heure" data-c="fin">corriger</button>`}` : ''} · <span id="duree-seance"></span></span></div>${jauge()}
     <div class="actions">${ouvert ? html`${a.statut === 'suspendue' ? html`<button class="btn principal" data-a="s-reprendre">${icone('lecture')}Reprendre</button>` : html`<button class="btn" data-a="s-suspendre">${icone('pause')}Suspendre</button><button class="btn principal" data-a="s-lever">${icone('drapeau')}Lever la séance</button>`}` : a.statut === 'levee' ? html`<button class="btn" data-a="s-rouvrir">Reprendre la séance</button><a class="btn principal" href="#/ag/${a.id}/cr">Relire le compte rendu</a>` : ''}</div></section>`;
 }
-const document_ = (x) => { const pr = E.ag.projection; return html`<li class="${pr.mode === 'annexe' && pr.annexe_id === x.id ? 'projete' : ''}"><button data-a="lire" data-id="${x.id}"><b>${x.numero}</b><span>${x.titre}</span></button><button class="btn-ic" data-a="projeter-annexe" data-id="${x.id}" aria-label="Projeter ${x.titre}">${icone('ecran', 18)}</button></li>`; };
+const document_ = (x) => { const pr = E.ag.projection; return html`<li class="${pr.mode === 'annexe' && pr.annexe_id === x.id ? 'projete' : ''}"><button data-a="lire" data-id="${x.id}"><b>${x.numero}</b><span>${x.titre}</span></button><button class="btn-ic" data-a="projeter-annexe" data-id="${x.id}" aria-label="Projeter ${x.titre}">${icone('ecran', 18)}</button>${modifiable(x) ? html`<button class="btn-ic" data-a="modifier-texte" data-id="${x.id}" aria-label="Modifier le texte : ${x.titre}">${icone('crayon', 18)}</button>` : ''}</li>`; };
 export function rendre() {
   const a = E.ag, p = courant(); if (!p) return html`<p class="vide">L'ordre du jour est vide. Ajoutez les points dans l'onglet Préparation.</p>`;
   const i = a.points.indexOf(p), docs = a.annexes.filter((x) => x.point_id === p.id), pr = a.projection, seance = a.statut === 'en_seance';
@@ -26,7 +27,7 @@ export function rendre() {
     <article class="point-courant"><header><p>${mixte() && p.partie ? `${PARTIES.find(([k]) => k === p.partie)[1]} · ` : ''}Point ${i + 1} sur ${a.points.length}${p.debut ? ` · commencé à ${heure(p.debut)}` : ''}${p.fin && p.statut !== 'en_cours' ? `, ${PUCES[p.statut]} à ${heure(p.fin)}` : ''}</p><h2>${p.titre}</h2>${p.detail ? html`<p class="detail">${p.detail}</p>` : ''}
       ${seance ? html`<div class="actions">${p.statut === 'en_cours' ? html`<button class="btn principal" data-a="suivant" data-id="${p.id}">${i < a.points.length - 1 ? 'Terminer et passer au suivant' : 'Terminer ce point'}${icone('droite')}</button>` : html`<button class="btn principal" data-a="demarrer" data-id="${p.id}">${icone('lecture')}${p.statut === 'a_venir' ? 'Aborder ce point' : 'Reprendre ce point'}</button>`}${p.statut === 'reporte' ? html`<button class="btn" data-a="remettre-point" data-id="${p.id}">Annuler le report</button>` : html`<button class="btn" data-a="reporter" data-id="${p.id}">Reporter</button>`}</div>` : ''}</header>
       ${p.notes || !fige() ? html`<details class="notes" data-cle="notes${p.id}" ${p.notes ? brut('open') : ''}><summary>Notes de préparation <em>visibles de vous seuls</em></summary>${zone(`point:${p.id}:notes`, p.notes, { 'aria-label': 'Notes de préparation', placeholder: 'Rappels pour la conduite de la séance' })}</details>` : ''}
-      ${editeurPoint(p, { vote: true })}</article>
+      ${amendementsDuPoint(p)}${editeurPoint(p, { vote: true })}</article>
     <aside class="projection"><h3>${icone('ecran')}Écran de l'assistance</h3><div class="modes">${[['accueil', 'Ordre du jour'], ['point', 'Ce point'], ['cr', 'Texte du point'], ['noir', 'Écran noir']].map(([m, t]) => html`<button data-a="mode" data-m="${m}" aria-pressed="${pr.mode === m && (!['point', 'cr'].includes(m) || pr.point_id === p.id)}">${t}</button>`)}</div>
       ${docs.length ? html`<h4>Documents de ce point</h4><ul>${docs.map(document_)}</ul>` : ''}${docs.length < a.annexes.length ? html`<details data-cle="autres${docs.length ? '' : '-tous'}" ${!docs.length && innerWidth > 1240 ? brut('open') : ''}><summary>${docs.length ? 'Autres documents' : 'Documents'} (${a.annexes.length - docs.length})</summary><ul>${a.annexes.filter((x) => x.point_id !== p.id).map(document_)}</ul></details>` : ''}<button class="btn" data-a="ecran">Ouvrir l'écran de projection</button></aside></div>`;
 }
@@ -36,7 +37,7 @@ const montrer = async (id) => { await vider(); E.point = +id; appliquer(E.ag); e
 const seance = (action, corps = {}) => agir('POST', '/seance', { action, ...corps });
 
 export const actions = {
-  ...blocs,
+  ...blocs, ...texte,
   'ouvrir-seance': async () => {
     const e = E.ag.effectifs, alertes = [!E.ag.regles.verifiees && 'les règles de vote n\'ont pas été confirmées d\'après les statuts en vigueur', !e.voix && 'aucun votant n\'est pointé présent', e.voix && !e.quorum && E.ag.regles.quorum !== 'aucun' && `le quorum n'est pas atteint (${e.voix} voix pour ${e.requis} requises)`].filter(Boolean);
     if (alertes.length && !await confirmer('Ouvrir la séance ?', `Attention : ${alertes.join(' ; ')}.`, { action: 'Ouvrir quand même' })) return;

@@ -20,3 +20,4 @@
 .d-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2em; margin: 1em 0; } .d-sign > div { border: 1px solid #d5dfe7; min-height: 8em; padding: .7em .8em; } .d-sign b { color: var(--t); display: block; } .d-sign span { display: block; }
 .manque { background: #ffe9a8; color: inherit; padding: 0 .1em; border-radius: 2px; }
 @media (max-width: 560px) { .d-encadre div, .d-sign { grid-template-columns: 1fr; } }
+.d-amend { margin: .5em 0 1em; } .d-amend h4 { margin: 0; color: var(--t); font-size: 1em; } .doc .amendement { margin: 0 0 .7em 1em; } .doc .amendement > b { display: block; } .doc .amendement p { margin: 0 0 .25em; white-space: pre-line; } .doc .amendement i { color: #5a6874; margin-right: .4em; } .doc .amendement i::after { content: " :"; } .doc .avant { color: #5a6874; } .doc .amendement ins { text-decoration: none; font-weight: 700; } .doc .amendement del { text-decoration: line-through; }
