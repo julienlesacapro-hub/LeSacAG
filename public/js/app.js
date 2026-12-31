@@ -17,7 +17,7 @@ const PAGES = { '': assemblees, membres, reglages, ag: atelier };
 const LIENS = [['', 'assemblee', 'Assemblées'], ['membres', 'membres', 'Membres'], ['reglages', 'reglages', 'Réglages']];
 
 function coquille() {
-  racine.innerHTML = html`<a class="evitement" href="#vue">Aller au contenu</a><div class="cadre"><nav class="cote" aria-label="Navigation principale"><a class="marque" href="#/"><img src="/icone.svg" alt="" width="32" height="32"><b>LeSacAG</b></a>
+  racine.innerHTML = html`<a class="evitement" href="#vue">Aller au contenu</a><div class="cadre"><nav class="cote" aria-label="Navigation principale"><a class="marque" href="#/"><img src="/logo.png" alt="" width="44" height="44"><b>LeSacAG</b></a>
     ${LIENS.map(([k, i, t]) => html`<a href="#/${k}" data-lien="${k}">${icone(i, 20)}<span>${t}</span></a>`)}
     <div class="bas"><button type="button" data-a="qr">${icone('qr', 20)}<span>Autre appareil</span></button><button type="button" data-a="theme">${icone('soleil', 20)}<span>Clair / sombre</span></button><button type="button" data-a="moi">${icone('comptes', 20)}<span>${S.compte.nom}</span></button></div></nav>
     <main id="vue" tabindex="-1"></main></div>`.s;
@@ -98,7 +98,7 @@ racine.addEventListener('drop', (e) => { if (vue?.deposer && e.dataTransfer?.fil
 addEventListener('keydown', (e) => { if (vue?.touche && !e.target.closest('input, textarea, select, dialog')) vue.touche(e); });
 
 // ------------------------------------------------------------------ connexion
-function accueil(contenu) { racine.innerHTML = html`<main class="porte"><div class="porte-carte"><img src="/icone.svg" alt="" width="52" height="52"><h1>LeSacAG</h1>${contenu}</div></main>`.s; racine.querySelector('[autofocus]')?.focus(); }
+function accueil(contenu) { racine.innerHTML = html`<main class="porte"><div class="porte-carte"><img class="logo" src="/icone-192.png" alt="" width="96" height="96"><h1>LeSacAG</h1>${contenu}</div></main>`.s; racine.querySelector('[autofocus]')?.focus(); }
 function formulaire(chemin, suite) {
   const f = racine.querySelector('form'), err = f.querySelector('.erreur-form');
   f.addEventListener('submit', async (e) => { e.preventDefault(); err.hidden = true; const b = f.querySelector('[type=submit]'); b.disabled = true; try { suite(await api('POST', chemin, valeurs(f))); } catch (x) { err.textContent = x.message; err.hidden = false; b.disabled = false; } });

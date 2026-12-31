@@ -1,3 +1,5 @@
+<img src="public/icone-192.png" alt="Logo de LeSacAG : un sac d'où sort une assemblée" width="96">
+
 # LeSacAG
 
 Application de préparation, de conduite et de compte rendu des assemblées générales d'association, pour ordinateur, tablette et téléphone.
@@ -28,6 +30,10 @@ Le papier à en-tête suit les votes : le logo, le siège, le nom et le titre de
 Tout reste dans le dossier `donnees/` de l'ordinateur qui exécute l'application : base, annexes, documents signés, sauvegarde quotidienne de la base (30 conservées). **Copiez ce dossier entier, application arrêtée, pour une sauvegarde complète.**
 
 Sans HTTPS, les échanges entre la tablette et l'ordinateur ne sont pas chiffrés. N'utilisez pas le Wi-Fi public d'un hôtel : voir [Le jour J](docs/JOUR-J.md).
+
+## Logo et couleurs
+
+Le sac est celui des autres applications LeSacA. `node outils/logo.mjs` redessine toutes les icônes (Playwright nécessaire, uniquement pour cela). Les couleurs sont des variables en tête de `public/css/app.css` et `public/css/ecran.css` ; `npm test` refuse un contraste inférieur à 4,5:1.
 
 ## Développement
 

@@ -32,7 +32,7 @@ function resultat(r) {
 function fermerVisu() { visu?.fermer(); visu = null; visuId = null; }
 async function lire() {
   let e;
-  try { const r = await fetch(`/api/ecran/${cle}`, { cache: 'no-store' }); if (r.status === 404) { scene.innerHTML = '<div class="attente">Cet écran n\'est plus valide. Rouvrez-le depuis l\'application (bouton « Écran »).</div>'; return; } e = await r.json(); } catch { return; }
+  try { const r = await fetch(`/api/ecran/${cle}`, { cache: 'no-store' }); if (r.status === 404) { scene.innerHTML = '<div class="attente"><img src="/logo.png" alt="LeSacAG" width="256" height="256">Cet écran n\'est plus valide. Rouvrez-le depuis l\'application (bouton « Écran »).</div>'; return; } e = await r.json(); } catch { return; }
   const p = e.projection;
   document.body.dataset.mode = p.mode;
   if (p.mode === 'annexe' && e.annexe) {
@@ -70,7 +70,7 @@ function ecouter() {
   f.onopen = () => { lien.hidden = true; };
   f.onerror = () => { lien.hidden = false; if (f.readyState === 2) { f.close(); setTimeout(ecouter, 3000); } };
 }
-if (cle) { rafraichir(); ecouter(); } else scene.innerHTML = '<div class="attente">Adresse incomplète : ouvrez cet écran depuis l\'application.</div>';
+if (cle) { rafraichir(); ecouter(); } else scene.innerHTML = '<div class="attente"><img src="/logo.png" alt="LeSacAG" width="256" height="256">Adresse incomplète : ouvrez cet écran depuis l\'application.</div>';
 
 plein.addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => {}));
 if (!document.documentElement.requestFullscreen) plein.hidden = true;
