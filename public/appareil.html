@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Relier cet appareil – LeSacAG</title>
+<link rel="icon" href="/icone-32.png" type="image/png" sizes="32x32">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<main class="porte"><div class="porte-carte prepa-appareil">
+  <img class="logo" src="/icone-192.png" alt="" width="72" height="72">
+  <h1>Relier cet appareil</h1>
+  <p id="essai" role="status">Ouverture de la connexion chiffrée…</p>
+  <div id="guide" hidden>
+    <p>La connexion est chiffrée par un certificat créé sur votre ordinateur. Cet appareil ne le connaît pas encore.</p>
+    <section data-pour="apple">
+      <h2>iPad ou iPhone : une seule fois</h2>
+      <ol>
+        <li>Dans <b>Safari</b>, touchez le bouton ci-dessous, puis « Autoriser ».<a class="btn principal" href="/api/certificat">Télécharger le certificat</a></li>
+        <li>Ouvrez <b>Réglages</b>, touchez <b>Profil téléchargé</b>, puis <b>Installer</b> (le code de l'appareil est demandé).</li>
+        <li>Dans <b>Réglages › Général › Informations › Réglages des certificats</b>, activez <b>LeSacAG</b>.</li>
+        <li>Revenez ici : la page s'ouvre toute seule.</li>
+      </ol>
+    </section>
+    <section data-pour="autre">
+      <h2>Ouvrir LeSacAG</h2>
+      <p>Votre navigateur affichera un avertissement. Touchez <b>Paramètres avancés</b>, puis <b>Continuer</b>.</p>
+    </section>
+    <p data-pour="apple" class="alternative">Vous êtes pressé ? Ouvrez sans installer : « Afficher les détails », puis « visiter ce site web ».</p>
+    <a class="btn" id="ouvrir" href="/">Ouvrir LeSacAG</a>
+    <p class="note">Faites cette préparation chez vous, sur votre propre Wi-Fi, pas sur un réseau public.</p>
+  </div>
+  <noscript>Cette application nécessite JavaScript.</noscript>
+</div></main>
+<script src="/js/appareil.js"></script>
+</body>
+</html>

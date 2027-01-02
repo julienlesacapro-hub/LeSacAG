@@ -6,6 +6,7 @@ Application de préparation, de conduite et de compte rendu des assemblées gén
 
 - **Avant** : lecture de la convocation (Word ou PDF), compte rendu préécrit point par point, annexes, règles de vote, convocation en PDF avec bon de pouvoir, envoi aux membres.
 - **Pendant** : pointage des présents et des pouvoirs, quorum, ouverture et levée horodatées, votes, textes modifiables, projection sur un second écran (ordre du jour, résolution, annexe en plein écran, compte rendu).
+- **Entre appareils** : connexion chiffrée entre l'ordinateur et la tablette, transfert de fichiers dans les deux sens.
 - **Après** : signature à l'écran du président et du secrétaire de séance, PDF définitif, envoi individuel par courriel sans adresse visible, reprise pour l'assemblée suivante.
 
 Le papier à en-tête suit les votes : le logo, le siège, le nom et le titre de l'association changent dès que la résolution correspondante est adoptée, et reviennent à l'état antérieur si le vote est corrigé.
@@ -29,7 +30,11 @@ Le papier à en-tête suit les votes : le logo, le siège, le nom et le titre de
 
 Tout reste dans le dossier `donnees/` de l'ordinateur qui exécute l'application : base, annexes, documents signés, sauvegarde quotidienne de la base (30 conservées). **Copiez ce dossier entier, application arrêtée, pour une sauvegarde complète.**
 
-Sans HTTPS, les échanges entre la tablette et l'ordinateur ne sont pas chiffrés. N'utilisez pas le Wi-Fi public d'un hôtel : voir [Le jour J](docs/JOUR-J.md).
+Les échanges avec les tablettes et les téléphones sont chiffrés (TLS 1.2 ou 1.3), avec un certificat créé sur l'ordinateur au premier démarrage. Chaque appareil doit l'approuver une fois : voir [Le jour J](docs/JOUR-J.md#relier-la-tablette). Sans chiffrement, le réseau n'obtient que la page de préparation.
+
+- `donnees/certificat/` contient une clé secrète. Elle ne peut signer que pour des adresses de réseau privé ; celle du certificat racine, approuvé par la tablette, est détruite dès sa création.
+- Les fichiers transférés passent par `donnees/transferts/`, chiffrés (AES-256-GCM) avec une clé gardée en mémoire seulement. Ils disparaissent après 24 heures ou à l'arrêt de l'application.
+- Le reste du dossier `donnees/` n'est pas chiffré : protégez l'ordinateur par un mot de passe et le chiffrement de son disque.
 
 ## Logo et couleurs
 

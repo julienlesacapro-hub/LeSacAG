@@ -75,7 +75,17 @@ Autre voie : imprimer, signer à la main, déposer le document numérisé.
 
 La signature à l'écran est une signature électronique simple. Elle est recevable, mais si elle est contestée, c'est à l'association d'en prouver la fiabilité (règlement eIDAS, article 25 ; Code civil, article 1367). Pour une banque ou une préfecture qui demande un original, préférez la signature manuscrite.
 
-## 8. Limites
+## 8. Transferts entre appareils
+
+Écran **Transferts** : choisissez le destinataire, puis les fichiers (500 Mo au plus chacun, tous types).
+
+- L'autre appareil est prévenu aussitôt ; une pastille compte les fichiers à récupérer. Il touche **Télécharger**. Vous voyez « Récupéré par… » avec l'heure.
+- **Mes autres appareils** : tous ceux où votre compte est connecté. Vous pouvez aussi viser un seul appareil ou, si plusieurs comptes existent, tout le conseil exécutif. Un autre compte ne voit que ce qui lui est adressé.
+- Un appareil non relié trouvera le fichier à sa prochaine connexion, tant que l'application n'a pas été arrêtée et pendant 24 heures. **Ce n'est pas un lieu de stockage** : gardez l'original.
+- Un fichier transféré ne devient pas une annexe. Pour cela, déposez-le dans l'onglet **Annexes**, possible depuis la tablette.
+- Tout passe par l'ordinateur qui exécute l'application, même entre une tablette et un téléphone.
+
+## 9. Limites
 
 - L'application ne juge pas de la compétence de l'assemblée ni de la validité des statuts.
 - Le vote est tenu par le secrétaire : les membres ne votent pas depuis leur téléphone. Un scrutin secret se fait sur papier, puis se saisit.

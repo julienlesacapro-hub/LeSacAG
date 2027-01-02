@@ -7,14 +7,16 @@ import * as assemblees from './vues/assemblees.js';
 import * as membres from './vues/membres.js';
 import * as reglages from './vues/reglages.js';
 import * as atelier from './vues/atelier.js';
+import * as transferts from './vues/transferts.js';
+import * as appareils from './appareils.js';
 
 const racine = document.getElementById('app');
 export const S = { compte: null, version: '' };
 const { E } = espace;
 let vue = null, params = {};
 
-const PAGES = { '': assemblees, membres, reglages, ag: atelier };
-const LIENS = [['', 'assemblee', 'Assemblées'], ['membres', 'membres', 'Membres'], ['reglages', 'reglages', 'Réglages']];
+const PAGES = { '': assemblees, membres, transferts, reglages, ag: atelier };
+const LIENS = [['', 'assemblee', 'Assemblées'], ['membres', 'membres', 'Membres'], ['transferts', 'transfert', 'Transferts'], ['reglages', 'reglages', 'Réglages']];
 
 function coquille() {
   racine.innerHTML = html`<a class="evitement" href="#vue">Aller au contenu</a><div class="cadre"><nav class="cote" aria-label="Navigation principale"><a class="marque" href="#/"><img src="/logo.png" alt="" width="44" height="44"><b>LeSacAG</b></a>
@@ -70,8 +72,9 @@ const COMMUNES = {
   ecran: () => ouvrirEcran(),
   theme: () => { const d = document.documentElement, sombre = d.dataset.theme ? d.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; d.dataset.theme = sombre ? 'light' : 'dark'; try { localStorage.setItem('theme', d.dataset.theme); } catch { /* sans mémoire */ } },
   moi: async () => {
-    const r = await fenetre({ titre: S.compte.nom, contenu: html`<p>Connecté en tant que <b>${S.compte.identifiant}</b> (${S.compte.role_nom}). Version ${S.version}.</p>`, boutons: [{ nom: 'mdp', libelle: 'Changer de mot de passe' }, { nom: 'sortir', libelle: 'Se déconnecter', genre: 'principal' }] });
+    const r = await fenetre({ titre: S.compte.nom, contenu: html`<p>Connecté en tant que <b>${S.compte.identifiant}</b> (${S.compte.role_nom}). Version ${S.version}.</p>`, boutons: [{ nom: 'theme', libelle: 'Clair / sombre' }, { nom: 'mdp', libelle: 'Changer de mot de passe' }, { nom: 'sortir', libelle: 'Se déconnecter', genre: 'principal' }] });
     if (r === 'sortir') { await espace.vider(); await api('POST', '/api/deconnexion', {}); location.hash = '#/'; location.reload(); }
+    if (r === 'theme') COMMUNES.theme();
     if (r === 'mdp') motDePasse(false);
   },
   qr: async () => { const { autreAppareil } = await import('./ecrans.js'); autreAppareil().catch(echec); },
@@ -115,7 +118,7 @@ async function demarrer() {
     }
     const m = await api('GET', '/api/moi'); S.compte = m.compte; S.version = m.version;
     if (S.compte.a_changer) { accueil(html`<p>Bonjour ${S.compte.nom}. Choisissez votre mot de passe personnel.</p><form>${mdpChamp('ancien', 'Mot de passe reçu', 'current-password', 'autofocus')}${mdpChamp('nouveau', 'Nouveau mot de passe (12 caractères au moins)', 'new-password', 'minlength="12"')}<p class="erreur-form" role="alert" hidden></p><button type="submit" class="btn principal">Enregistrer</button></form>`); formulaire('/api/moi/mot-de-passe', demarrer); return; }
-    coquille(); naviguer();
+    coquille(); naviguer(); appareils.demarrer(() => { if (vue === transferts) dessiner(); });
   } catch (e) {
     if (e.statut !== 401) { accueil(html`<p>${e.message}</p><button class="btn principal" id="reessayer">Réessayer</button>`); document.getElementById('reessayer').onclick = demarrer; return; }
     accueil(html`<p>Assemblées générales</p><form><label class="champ"><span>Identifiant</span><input name="identifiant" required autofocus autocapitalize="none" autocomplete="username"></label>${mdpChamp('mot_de_passe', 'Mot de passe', 'current-password')}<p class="erreur-form" role="alert" hidden></p><button type="submit" class="btn principal">Se connecter</button></form>`);
