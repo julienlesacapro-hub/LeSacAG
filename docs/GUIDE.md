@@ -15,6 +15,8 @@
 
 Écran **Membres** : saisie, ou import d'une liste au format CSV (dans Excel : Enregistrer sous › CSV). Un membre actif à jour de cotisation a le droit de vote. Les fiches alimentent la feuille de présence jusqu'à l'ouverture de la séance ; ensuite, passez par **Ajouter un participant**.
 
+En quittant chaque champ, le prénom prend une majuscule initiale (« Anne-Laure »), le nom passe en majuscules et le courriel en minuscules. Pour une autre écriture (« de LA TOUR »), corrigez le champ **après** cette mise en forme : votre version est gardée, y compris lors d'un nouvel import. La même règle s'applique aux comptes d'accès et aux adresses d'envoi. Le nom d'une assemblée déjà ouverte ne change plus.
+
 Les adresses de courriel ne servent qu'à l'envoi. Elles n'apparaissent ni dans le compte rendu, ni à l'écran de projection, ni dans l'export du dossier.
 
 ## 3. Préparation
