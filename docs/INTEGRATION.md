@@ -1,6 +1,6 @@
 # Intégrer le module « Assemblées »
 
-Le métier est dans `server/assemblees` et `server/lib`. L'hôte (`server/app.js`, `server/comptes.js`, `server/index.js`) est volontairement mince : il fournit HTTP, les comptes et les fichiers statiques, et peut être remplacé par ceux d'une autre application.
+Le métier est dans `server/assemblees` et `server/lib`. L'hôte (`server/app.js`, `server/comptes.js`, `server/transferts.js`, `server/lib/certificat.js`, `server/index.js`) est volontairement mince : il fournit HTTP et HTTPS, les comptes, les transferts entre appareils et les fichiers statiques, et peut être remplacé par ceux d'une autre application. Une application d'accueil déjà servie en HTTPS avec un certificat public n'a pas besoin du certificat local ni de la page de préparation.
 
 ## Côté serveur
 

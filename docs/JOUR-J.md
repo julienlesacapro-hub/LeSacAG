@@ -8,11 +8,28 @@
 
 ## Réseau
 
-L'ordinateur et la tablette doivent être sur le **même réseau**. Sans HTTPS, les échanges ne sont pas chiffrés : **n'utilisez pas le Wi-Fi de l'hôtel**, utilisez votre propre partage de connexion, protégé par un mot de passe. Beaucoup de Wi-Fi d'hôtel empêchent d'ailleurs les appareils de se joindre entre eux.
+L'ordinateur et la tablette doivent être sur le **même réseau**. Préférez votre propre partage de connexion, protégé par un mot de passe, au Wi-Fi de l'hôtel : même si les échanges sont chiffrés, beaucoup de Wi-Fi d'hôtel empêchent les appareils de se joindre entre eux.
 
 Au premier lancement, le pare-feu de l'ordinateur peut demander l'autorisation d'accepter les connexions : acceptez pour les réseaux **privés** seulement.
 
-Pour relier la tablette : **Autre appareil** affiche un QR code. L'appareil demande ensuite l'identifiant et le mot de passe.
+## Relier la tablette
+
+**Autre appareil** affiche un QR code à scanner. **La première fois, faites-le chez vous**, sur votre propre Wi-Fi : la tablette doit approuver le certificat créé par l'ordinateur. Les jours suivants, le même QR code ouvre directement l'application.
+
+Sur iPad et iPhone, la page guide pas à pas :
+
+1. Dans Safari, **Télécharger le certificat**, puis « Autoriser ».
+2. Réglages › **Profil téléchargé** › Installer.
+3. Réglages › Général › Informations › **Réglages des certificats** : activer LeSacAG ([Apple](https://support.apple.com/fr-fr/ht204477)).
+4. Revenir à la page : elle s'ouvre toute seule.
+
+Ajoutez l'icône à l'écran d'accueil **après** ces étapes : sans certificat approuvé, une application de l'écran d'accueil peut rester bloquée.
+
+Sur Android, le navigateur affiche un avertissement : **Paramètres avancés**, puis **Continuer**.
+
+Quand le réseau change (domicile, puis partage de connexion), l'adresse change : scannez de nouveau le QR code. Le certificat approuvé reste valable. Pour l'enlever plus tard : Réglages › Général › VPN et gestion de l'appareil.
+
+Si la tablette refuse malgré tout la connexion : sur l'ordinateur, Autre appareil › **La tablette refuse la connexion ?** L'application accepte alors une connexion **non chiffrée** jusqu'à son arrêt, sans transferts de fichiers. À réserver à votre propre réseau.
 
 ## Second écran
 
@@ -27,6 +44,7 @@ Vous choisissez ce que voit la salle : ordre du jour, point en cours, texte du p
 ## Avant l'ouverture
 
 - [ ] Répétition complète la veille, sur une **copie** : Clôture et envoi › Exporter le dossier, puis Assemblées › Ouvrir un dossier de séance. Retirer la copie ensuite (Préparation › Retirer l'assemblée).
+- [ ] Tablette reliée une fois sur le réseau qui servira le jour J, et un fichier transféré dans chaque sens.
 - [ ] Règles de vote vérifiées dans les statuts en vigueur.
 - [ ] Cotisations à jour dans l'écran Membres.
 - [ ] Chaque annexe ouverte une fois sur le grand écran, vidéo et son compris.
@@ -48,7 +66,8 @@ Vous choisissez ce que voit la salle : ordre du jour, point en cours, texte du p
 | Situation | Que faire |
 |---|---|
 | La tablette perd le réseau | Le texte saisi reste à l'écran et repart seul au retour du réseau. On peut continuer sur l'ordinateur. |
-| L'ordinateur redémarre | Relancer l'application : tout ce qui est marqué « Enregistré » est conservé, y compris l'heure d'ouverture. |
+| L'ordinateur redémarre | Relancer l'application : tout ce qui est marqué « Enregistré » est conservé, y compris l'heure d'ouverture. Les fichiers en cours de transfert sont perdus : renvoyez-les. |
+| La tablette affiche « connexion non privée » | Approuver le certificat (voir plus haut), ou « Afficher les détails » › « visiter ce site web ». |
 | La projection se fige | Recharger la page de projection. |
 | Un document ne s'affiche pas | Déposer sa version PDF (menu « ⋯ » de l'annexe). |
 | Un vote a été mal saisi | Annuler le vote, le ressaisir. Les deux opérations restent au journal. |

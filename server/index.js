@@ -29,7 +29,7 @@ app.serveur.on('error', (e) => {
 });
 app.serveur.listen(port, hote, () => {
   console.log(`\nLeSacAG est démarré.\n  Sur cet ordinateur : http://localhost:${port}${app.code ? `/#installation=${app.code}` : ''}`);
-  if (hote === '0.0.0.0') for (const i of Object.values(os.networkInterfaces()).flat()) if (i && i.family === 'IPv4' && !i.internal) console.log(`  Tablette, téléphone (même réseau) : http://${i.address}:${port}`);
+  if (hote === '0.0.0.0') for (const i of Object.values(os.networkInterfaces()).flat()) if (i && i.family === 'IPv4' && !i.internal) console.log(`  Tablette, téléphone (même réseau, connexion chiffrée) : http://${i.address}:${port}`);
   if (app.code) console.log(`\n  Première utilisation – code d'installation : ${app.code}`);
   if (!libreOffice()) console.log('\n  LibreOffice n\'est pas installé : les PowerPoint déposés demanderont une version PDF pour être projetés.');
   ouvrirNavigateur(`http://localhost:${port}${app.code ? `/#installation=${app.code}` : ''}`);
