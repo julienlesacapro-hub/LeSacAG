@@ -113,7 +113,7 @@ async function demarrer() {
     if (!etat.installe) {
       const code = (location.hash.match(/installation=([\w-]+)/) || [])[1] || '';
       accueil(html`<p>Première utilisation : créez le compte administrateur.</p><form><label class="champ"><span>Code d'installation</span><input name="code" value="${code}" required autocomplete="off"><small>Il est affiché dans la fenêtre du serveur.</small></label>
-        <label class="champ"><span>Votre nom</span><input name="nom" required autofocus autocomplete="name"></label><label class="champ"><span>Identifiant</span><input name="identifiant" required autocapitalize="none" autocomplete="username"></label>${mdpChamp('mot_de_passe', 'Mot de passe (12 caractères au moins)', 'new-password', 'minlength="12"')}<p class="erreur-form" role="alert" hidden></p><button type="submit" class="btn principal">Créer le compte</button></form>`);
+        <label class="champ"><span>Votre prénom</span><input name="prenom" data-casse="prenom" autocapitalize="words" autofocus autocomplete="given-name"></label><label class="champ"><span>Votre nom</span><input name="nom" data-casse="nom" autocapitalize="words" required autocomplete="family-name"></label><label class="champ"><span>Identifiant</span><input name="identifiant" required autocapitalize="none" autocomplete="username"></label>${mdpChamp('mot_de_passe', 'Mot de passe (12 caractères au moins)', 'new-password', 'minlength="12"')}<p class="erreur-form" role="alert" hidden></p><button type="submit" class="btn principal">Créer le compte</button></form>`);
       formulaire('/api/installation', () => { location.hash = '#/'; demarrer(); }); return;
     }
     const m = await api('GET', '/api/moi'); S.compte = m.compte; S.version = m.version;

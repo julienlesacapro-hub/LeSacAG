@@ -4,6 +4,7 @@
 // Il ne connaît ni HTTP ni les comptes : l'hôte lui fournit la base et le dossier de données, publie ses routes et
 // passe à chaque appel l'auteur identifié (ctx.auteur). Contrat complet : docs/INTEGRATION.md.
 const { ErreurHttp, maintenant, empreinte, jeton, stable, estDate, estHeure, estCourriel, texte, entier, nomFichier, dateSimple, dateLocale, dateHeureFr, instantLocal, heureFr } = require('../lib/commun');
+const { CASSES, ecrire, bas } = require('../lib/casse');
 const { creerJournal } = require('../lib/journal');
 const { creerCoffre } = require('../lib/coffre');
 const { lignesDocx, paragraphesDocx, modifierDocx } = require('../lib/docx');
@@ -58,7 +59,7 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
   function enregistrerEnvoi(ctx, b) {
     const avant = lireReglage('envoi', {});
     const s = { hote: texte(b.hote, 200), port: b.port ? entier(+b.port, 1, 65535) : 587, mode: ['tls', 'starttls', 'aucun'].includes(b.mode) ? b.mode : 'starttls',
-      identifiant: texte(b.identifiant, 200), de: texte(b.de, 254), de_nom: texte(b.de_nom, 120), repondre_a: texte(b.repondre_a, 254), mot_de_passe: avant.mot_de_passe || null };
+      identifiant: texte(b.identifiant, 200), de: ecrire(b, 'courriel', texte(b.de, 254)), de_nom: texte(b.de_nom, 120), repondre_a: ecrire(b, 'courriel', texte(b.repondre_a, 254)), mot_de_passe: avant.mot_de_passe || null };
     for (const x of [s.de, s.repondre_a].filter(Boolean)) if (!estCourriel(x)) throw new ErreurHttp(400, `Adresse invalide : ${x}`);
     if (b.mot_de_passe) s.mot_de_passe = coffre.fermer(b.mot_de_passe);
     if (s.hote !== avant.hote && avant.mot_de_passe && !b.mot_de_passe) s.mot_de_passe = null; // le mot de passe n'est jamais envoyé à un autre serveur
@@ -73,15 +74,18 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
   }
 
   // ------------------------------------------------------------------ membres
-  const nomComplet = (m) => [m.civilite, m.prenom, (m.nom || '').toUpperCase()].filter(Boolean).join(' ');
+  const nomComplet = (m) => [m.civilite, m.prenom, m.nom].filter(Boolean).join(' ');
   const lireMembre = (id) => { const m = db.prepare('SELECT * FROM ag_membres WHERE id = ?').get(id); if (!m) throw new ErreurHttp(404, 'Membre introuvable'); return m; };
   function champsMembre(b) {
-    const m = { civilite: texte(b.civilite, 12) || null, nom: texte(b.nom, 80), prenom: texte(b.prenom, 80) || null, courriel: texte(b.courriel, 254).toLowerCase() || null, fonction: texte(b.fonction, 120) || null,
+    const m = { civilite: texte(b.civilite, 12) || null, nom: ecrire(b, 'nom', texte(b.nom, 80)), prenom: ecrire(b, 'prenom', texte(b.prenom, 80)) || null, courriel: ecrire(b, 'courriel', texte(b.courriel, 254)) || null, fonction: texte(b.fonction, 120) || null,
       categorie: CATEGORIES.includes(b.categorie) ? b.categorie : 'actif', a_jour: b.a_jour ? 1 : 0, actif: b.actif === false || b.actif === 0 ? 0 : 1 };
     if (!m.nom) throw new ErreurHttp(400, 'Nom obligatoire');
     if (m.courriel && !estCourriel(m.courriel)) throw new ErreurHttp(400, `Adresse de courriel invalide : ${m.courriel}`);
     return m;
   }
+  // Une même personne se reconnaît à son nom et à son prénom, sans tenir compte de la casse, accents compris.
+  const clePersonne = (m) => `${bas(m.nom)}\n${bas(m.prenom)}`;
+  const repertoire = () => { const r = new Map(); for (const m of db.prepare('SELECT * FROM ag_membres ORDER BY id').all()) if (!r.has(clePersonne(m))) r.set(clePersonne(m), m); return r; };
   const vote = (m) => (m.categorie === 'actif' && m.a_jour && m.actif ? 1 : 0);
   function enregistrerMembre(ctx, id, b) {
     const m = champsMembre(b), t = maintenant();
@@ -100,12 +104,14 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
     if (!Array.isArray(lignes) || !lignes.length) throw new ErreurHttp(400, 'Aucune ligne à importer');
     if (lignes.length > 2000) throw new ErreurHttp(400, '2 000 lignes au plus');
     return transaction(db, () => {
-      let crees = 0, modifies = 0;
+      let crees = 0, modifies = 0; const connues = repertoire();
       lignes.forEach((l, i) => {
         try {
           const m = champsMembre(l);
-          const e = db.prepare('SELECT * FROM ag_membres WHERE lower(nom) = lower(?) AND lower(coalesce(prenom,\'\')) = lower(?)').get(m.nom, m.prenom || '');
-          enregistrerMembre(ctx, e?.id, { ...(e || {}), ...Object.fromEntries(Object.entries(l).filter(([, v]) => v !== '' && v !== null && v !== undefined)) });
+          const e = connues.get(clePersonne(m)), donnees = Object.fromEntries(Object.entries(l).filter(([, v]) => v !== '' && v !== null && v !== undefined));
+          // Personne déjà connue : l'écriture de sa fiche, retouches comprises, l'emporte sur celle du fichier.
+          const courriel = e?.courriel && (!m.courriel || bas(m.courriel) === bas(e.courriel)) ? e.courriel : m.courriel;
+          connues.set(clePersonne(m), enregistrerMembre(ctx, e?.id, { ...(e || {}), ...donnees, nom: (e || m).nom, prenom: (e || m).prenom, courriel, mis_en_forme: true }));
           if (e) modifies++; else crees++;
         } catch (err) { throw new ErreurHttp(400, `Ligne ${i + 1} : ${err.message}`); }
       });
@@ -233,9 +239,32 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
     for (const m of db.prepare('SELECT * FROM ag_membres').all()) {
       const p = db.prepare('SELECT * FROM ag_participants WHERE assemblee_id = ? AND membre_id = ?').get(id, m.id);
       if (!m.actif) { if (p && p.presence === 'attendu') db.prepare('DELETE FROM ag_participants WHERE assemblee_id = ? AND membre_id = ?').run(id, m.id); continue; }
+      if (p && p.nom !== nomComplet(m)) suivreNom(id, m.id, p.nom, nomComplet(m));
       if (p) db.prepare('UPDATE ag_participants SET nom=?, fonction=?, categorie=?, votant=? WHERE assemblee_id=? AND membre_id=?').run(nomComplet(m), m.fonction, m.categorie, vote(m), id, m.id);
       else db.prepare('INSERT INTO ag_participants (assemblee_id,membre_id,nom,fonction,categorie,votant) VALUES (?,?,?,?,?,?)').run(id, m.id, nomComplet(m), m.fonction, m.categorie, vote(m));
     }
+  }
+
+  // Le nom proposé au bureau figure aussi dans le texte de ce point de l'ordre du jour : il suit la fiche.
+  function suivreNom(id, membre, avant, apres) {
+    const blocs = db.prepare('SELECT b.id, b.point_id, b.contenu FROM ag_blocs b JOIN ag_points p ON p.id = b.point_id WHERE p.assemblee_id = ?').all(id).map((b) => ({ ...b, contenu: JSON.parse(b.contenu) }));
+    const points = new Set(blocs.filter((b) => b.contenu.effets?.some((e) => e.type === 'bureau' && e.membre_id === membre)).map((b) => b.point_id));
+    for (const b of blocs) if (points.has(b.point_id) && b.contenu.texte?.includes(avant)) db.prepare('UPDATE ag_blocs SET contenu = ?, rev = rev + 1, modifie_le = ? WHERE id = ?').run(JSON.stringify({ ...b.contenu, texte: b.contenu.texte.replaceAll(avant, apres) }), maintenant(), b.id);
+  }
+  // Une seule fois : fiches créées avant la mise en forme automatique. Une majuscule au milieu d'un prénom est tenue pour voulue.
+  function reprendreFiches() {
+    if (lireReglage('mise_en_forme')) return;
+    transaction(db, () => {
+      let fiches = 0;
+      for (const m of db.prepare('SELECT * FROM ag_membres').all()) {
+        const nom = CASSES.nom(m.nom), prenom = /\p{Ll}\p{Lu}/u.test(m.prenom || '') ? m.prenom : CASSES.prenom(m.prenom) || null;
+        if (nom !== m.nom || prenom !== m.prenom) fiches += db.prepare('UPDATE ag_membres SET nom = ?, prenom = ? WHERE id = ?').run(nom, prenom, m.id).changes;
+      }
+      const envoi = lireReglage('envoi');
+      if (envoi) ecrireReglage('envoi', { ...envoi, de: CASSES.courriel(envoi.de), repondre_a: CASSES.courriel(envoi.repondre_a) });
+      if (fiches) { for (const a of db.prepare('SELECT id FROM ag_assemblees WHERE statut = \'preparation\'').all()) synchroniser(a.id); journal.inscrire('LeSacAG', null, 'membres.mise_en_forme', { fiches: Number(fiches) }); }
+      ecrireReglage('mise_en_forme', 1);
+    });
   }
 
   // ------------------------------------------------------------------ création
@@ -848,7 +877,7 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
       assemblee: { type: a.type, titre: a.titre, date: a.date, heure: a.heure, lieu: a.lieu, distanciel: a.distanciel, regles: a.regles, convocation: { ...a.convocation, signature: undefined }, entete: { nom: a.entete.nom, titre: a.entete.titre, adresse: a.entete.adresse, ville: a.entete.ville, logo: as ? ajouter(`logo.${as.ext}`, stock.lire(as.empreinte, as.ext)) : null } },
       points: a.points.map((p) => ({ titre: p.titre, detail: p.detail, notes: p.notes, partie: p.partie || undefined, blocs: p.blocs.map((b) => (b.type === 'texte' ? { type: 'texte', contenu: b.contenu } : { type: 'resolution', contenu: { ...b.contenu, etat: 'a_voter', resultat: null, documents: b.contenu.documents?.map((x) => a.annexes.findIndex((y) => y.id === x)).filter((x) => x >= 0), effets: effets(b.contenu.effets), options: b.contenu.options.map((o) => ({ ...o, effets: effets(o.effets) })) } })) })),
       // Les adresses de courriel ne sortent pas de l'application.
-      membres: a.participants.map((p) => { const x = lireMembre(p.membre_id); return { civilite: x.civilite, nom: x.nom, prenom: x.prenom, fonction: x.fonction, categorie: x.categorie, a_jour: !!x.a_jour }; }),
+      membres: a.participants.map((p) => { const x = lireMembre(p.membre_id); return { civilite: x.civilite, nom: x.nom, prenom: x.prenom, fonction: x.fonction, categorie: x.categorie, a_jour: !!x.a_jour, mis_en_forme: true }; }),
       annexes: a.annexes.map((x) => { const v = lireVersion(x.version_id); return { titre: x.titre, point: numeroPoint.get(x.point_id) ?? null, joindre: !!x.joindre, au_cr: !!x.au_cr, nom: v.nom, empreinte: v.empreinte,
         fichier: ajouter(`annexes/${String(x.numero).padStart(2, '0')}_${nomFichier(v.nom)}`, stock.lire(v.empreinte, v.ext)), rendu: v.rendu_ext ? ajouter(`affichage/${String(x.numero).padStart(2, '0')}.${v.rendu_ext}`, stock.lire(v.rendu_empreinte, v.rendu_ext)) : null }; }),
     };
@@ -868,8 +897,8 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
       if (e.logo) { const b = lire(e.logo), ext = typeImage(b); if (!ext) throw new ErreurHttp(400, 'Logo illisible'); logo = { empreinte: stock.deposer(b, ext), ext }; }
       const entete = { nom: texte(e.nom, 120), titre: texte(e.titre, 400), adresse: texte(e.adresse, 400), ville: texte(e.ville, 80), logo };
       const id = insererAssemblee({ i: infos(x), entete, regles: normaliserRegles({ ...x.regles, verifiees: false }), convocation: normaliserConvocation({ ...x.convocation, signature: undefined }) });
-      const membres = (m.membres || []).map((y) => {
-        const c = champsMembre(y), t = maintenant(), deja = db.prepare('SELECT id FROM ag_membres WHERE lower(nom) = lower(?) AND lower(coalesce(prenom,\'\')) = lower(?)').get(c.nom, c.prenom || '');
+      const connues = repertoire(), membres = (m.membres || []).map((y) => {
+        const c = champsMembre(y), t = maintenant(), deja = connues.get(clePersonne(c));
         return deja ? deja.id : Number(db.prepare('INSERT INTO ag_membres (civilite,nom,prenom,fonction,categorie,a_jour,actif,cree_le,modifie_le) VALUES (?,?,?,?,?,?,1,?,?)').run(c.civilite, c.nom, c.prenom, c.fonction, c.categorie, c.a_jour, t, t).lastInsertRowid);
       });
       synchroniser(id);
@@ -903,7 +932,7 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
     ['GET', '/api/envoi', () => envoiPublic(), { admin: true }],
     ['PUT', '/api/envoi', (c, b) => enregistrerEnvoi(c, b), { admin: true }],
     ['POST', '/api/envoi/essai', (c, b) => essaiEnvoi(c, b), { admin: true }],
-    ['GET', '/api/membres', () => db.prepare('SELECT * FROM ag_membres ORDER BY actif DESC, nom, prenom').all()],
+    ['GET', '/api/membres', () => db.prepare('SELECT * FROM ag_membres ORDER BY actif DESC, nom COLLATE NOCASE, prenom COLLATE NOCASE').all()],
     ['POST', '/api/membres', (c, b) => enregistrerMembre(c, null, b)],
     ['POST', '/api/membres/import', (c, b) => importerMembres(c, b.lignes)],
     ['PUT', '/api/membres/:id', (c, b, p) => enregistrerMembre(c, n(p.id), b)],
@@ -969,6 +998,7 @@ function creerAssemblees({ db, dossier, tlsOptions }) {
     return { $tampon: stock.lire(h, ext), $type: FORMATS[ext].mime, $nom: `logo.${ext}` };
   }
 
+  reprendreFiches();
   return { routes, abonner, parCle, existe: (id) => !!ligne(id), journal, attendreEnvois: () => Promise.all([...taches]), heureFr };
 }
 

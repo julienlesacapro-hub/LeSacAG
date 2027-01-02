@@ -1,5 +1,6 @@
 // LeSacAG — Copyright © 2026 LESACA Julien. Tous droits réservés. Voir le fichier LICENSE.
 // Socle de l'interface : gabarits HTML, appels au serveur, messages, fenêtres, formats.
+import { mettreEnForme } from './casse.js';
 
 export const CLIENT = `c${Math.random().toString(36).slice(2, 10)}`;
 
@@ -94,7 +95,9 @@ export function fenetre({ titre, contenu, large = false, boutons = [], valider, 
     if (!d.contains(document.activeElement) || document.activeElement.matches('[data-fermer]')) (d.querySelector('[autofocus]') || d.querySelector('.corps input:not([type=hidden]), .corps textarea, .corps select') || d.querySelector('footer .btn'))?.focus();
   });
 }
-export const valeurs = (form) => { const v = {}; for (const x of form.elements) if (x.name) { if (x.type === 'radio') { if (x.checked) v[x.name] = x.value; } else v[x.name] = x.type === 'checkbox' ? x.checked : x.value; } return v; };
+// Prénom, NOM et courriel prennent leur forme en quittant le champ (data-casse), et au plus tard à l'enregistrement.
+document.addEventListener('change', (e) => { if (e.target.dataset?.casse) mettreEnForme(e.target); }, true);
+export const valeurs = (form) => { const v = {}; for (const x of form.elements) if (x.name) { if (x.dataset.casse) { mettreEnForme(x); v.mis_en_forme = true; } if (x.type === 'radio') { if (x.checked) v[x.name] = x.value; } else v[x.name] = x.type === 'checkbox' ? x.checked : x.value; } return v; };
 export const confirmer = (titre, texte, { action = 'Confirmer', genre = 'principal' } = {}) => fenetre({ titre, contenu: html`<p>${texte}</p>`, boutons: [{ nom: 'annuler', libelle: 'Annuler' }, { nom: 'ok', libelle: action, genre, valide: true }], valider: () => true });
 
 // ---------------------------------------------------------------- formats
